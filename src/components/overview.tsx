@@ -251,14 +251,6 @@ export function Overview() {
           {t("添加资产")}
         </Button>
       </header>
-      <section className="overview-summary-line" aria-label={t("资产摘要")}>
-        {stats.map(({ label, value, view }) => (
-          <button type="button" key={view} onClick={() => setView(view)}>
-            <span>{t(label)}</span>
-            <strong>{value}</strong>
-          </button>
-        ))}
-      </section>
       <div className="overview-data-grid">
         <div className="grid min-w-0 gap-5">
           {attentionSection ?? (
@@ -276,6 +268,14 @@ export function Overview() {
           <ForecastPanel snapshot={costs} compact />
         </div>
       </div>
+      <section className="overview-summary-line" aria-label={t("资产摘要")}>
+        {stats.map(({ label, value, view }) => (
+          <button type="button" key={view} onClick={() => setView(view)}>
+            <span>{t(label)}</span>
+            <strong>{value}</strong>
+          </button>
+        ))}
+      </section>
       <QuickStart />
       <ActivityJournal />
     </div>
