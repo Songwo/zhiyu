@@ -1,5 +1,11 @@
 import { t } from "./i18n";
-import type { Reminder } from "./types";
+import type { Reminder, Server } from "./types";
+
+export function expiryReminderLabel(days: Server["expiryReminderDays"]) {
+  if (days === "off") return t("到期提醒已关闭");
+  if (days === undefined) return t("到期提醒跟随全局设置");
+  return days === 0 ? t("到期当天提醒") : t("提前 {0} 天提醒", days);
+}
 
 export const REPEAT_LABEL: Record<Reminder["repeat"], string> = {
   none: "不重复",

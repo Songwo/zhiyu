@@ -24,6 +24,7 @@ import {
 } from "../../electron/services/renewals.mjs";
 import { createCalendar } from "@/lib/operations";
 import { formatBilling, formatMoney } from "@/lib/billing";
+import { expiryReminderLabel } from "@/lib/reminder-labels";
 import { useAppStore } from "@/lib/store";
 import { useSettings } from "@/lib/settings";
 import { t, intlLocale } from "@/lib/i18n";
@@ -353,6 +354,9 @@ function TimelineRow({ entry, projected = false }: { entry: RenewalEntry; projec
           <span className="mt-1 block truncate text-sm text-muted">
             {kindLabel(entry.kind)}
             {entry.billing ? ` · ${formatBilling(entry.billing)}` : ""}
+            {entry.kind === "server" &&
+              !projected &&
+              ` · ${expiryReminderLabel(entry.expiryReminderDays)}`}
             {projected && <span className="calendar-projected">{t("按周期推算")}</span>}
           </span>
         </span>

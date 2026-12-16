@@ -279,3 +279,78 @@ test("续费日历：月底日期顺延到较短月份的最后一天", () => {
     ["2027-02-28", "2027-03-31", "2027-04-30"],
   );
 });
+
+test("VPS 专属窗口随改期更新，关闭、清空日期和删除各自生效，普通提醒独立", () => {
+  const server = {
+    id: "vps",
+    name: "VPS",
+    expiresAt: "2026-12-20",
+    expiryReminderDays: 3,
+    billing: { amount: 45, cycle: "year", currency: "USD" },
+  };
+  const state = {
+    servers: [server],
+    reminders: [
+      {
+        id: "memo",
+        title: "手动备忘",
+        dueAt: "2026-12-20",
+        leadDays: 7,
+        asset: { kind: "server", id: "vps" },
+      },
+    ],
+  };
+  const alerts = (day, globalDays = 21) =>
+    notificationCandidates(state, new Date(day + "T12:00:00").getTime(), { leadDays: globalDays });
+  const expiry = (day, globalDays) =>
+    alerts(day, globalDays).filter((item) => item.reason === "expiry");
+  assert.equal(expiry("2026-12-16").length, 0);
+  assert.deepEqual(
+    expiry("2026-12-17", 1).map((x) => x.days),
+    [3],
+  );
+  server.expiresAt = "2027-01-20";
+  assert.equal(expiry("2026-12-17").length, 0);
+  assert.equal(expiry("2027-01-17").length, 1);
+  server.expiryReminderDays = 0;
+  assert.equal(expiry("2027-01-19").length, 0);
+  assert.equal(expiry("2027-01-20").length, 1);
+  server.expiryReminderDays = "off";
+  assert.equal(expiry("2027-01-21").length, 0);
+  const range = { from: "2027-01-20", to: "2027-01-20" };
+  const [entry] = renewalCalendar(state, range);
+  assert.equal(entry.expiryReminderDays, "off");
+  assert.deepEqual(entry.billing, server.billing);
+  assert.deepEqual(
+    alerts("2027-01-20").map((x) => x.id),
+    ["memo"],
+  );
+  server.expiryReminderDays = 3;
+  server.expiresAt = "";
+  assert.deepEqual(renewalCalendar(state, range), []);
+  assert.equal(expiry("2027-01-20").length, 0);
+  server.expiresAt = "2027-01-20";
+  state.servers = [];
+  assert.deepEqual(
+    alerts("2027-01-20").map((x) => x.id),
+    ["memo"],
+  );
+  assert.deepEqual(renewalCalendar(state, range), []);
+});
+
+test("缺少或损坏提醒设置的 VPS 按全局天数提醒，长于全局的专属窗口仍然有效", () => {
+  const now = new Date(2026, 11, 10, 23, 59).getTime();
+  for (const [setting, globalDays, expected] of [
+    [undefined, 9, 0],
+    [undefined, 10, 1],
+    [-1, 10, 1],
+    [91, 9, 0],
+    [30, 1, 1],
+  ]) {
+    const servers = [{ id: "legacy", expiresAt: "2026-12-20", expiryReminderDays: setting }];
+    assert.equal(
+      notificationCandidates({ servers }, now, { leadDays: globalDays }).length,
+      expected,
+    );
+  }
+});

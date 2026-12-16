@@ -856,7 +856,12 @@ function ServerFields({
           />
         </div>
       )}
-      <BillingFields values={form} set={set} date={{ key: "expiresAt", label: t("VPS 到期日") }} />
+      <BillingFields
+        values={form}
+        set={set}
+        date={{ key: "expiresAt", label: t("VPS 到期日") }}
+        vpsReminder
+      />
       <details className="rounded-xl border border-line p-3">
         <summary className="cursor-pointer text-meta font-medium">{t("更多信息（可选）")}</summary>
         <div className="mt-4 grid gap-3 sm:grid-cols-2">
@@ -1127,6 +1132,7 @@ function defaults(kind: AssetKind, existing: unknown): Record<string, string> {
         label: "",
         host: "",
         port: "22",
+        expiryReminderDays: "3",
         username: "root",
         os: "",
         region: "",

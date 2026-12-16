@@ -10,12 +10,16 @@ export function BillingFields({
   values,
   set,
   date,
+  vpsReminder = false,
 }: {
   values: Record<string, unknown>;
   set: (key: string, value: string) => void;
   /** 需要在这里一起填写到期日时传入；域名和号码的到期日已有自己的输入框。 */
   date?: { key: string; label: string };
+  vpsReminder?: boolean;
 }) {
+  const reminderDays = String(values.expiryReminderDays ?? "global");
+  const enabled = reminderDays !== "off";
   return (
     <fieldset className="rounded-xl border border-line p-3 sm:col-span-2">
       <legend className="px-1 text-meta font-medium">{t("费用与续费（可选）")}</legend>
@@ -61,6 +65,37 @@ export function BillingFields({
             }))}
           />
         </Field>
+        {vpsReminder && values.expiresAt ? (
+          <>
+            <label className="flex items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                checked={enabled}
+                onChange={(event) => set("expiryReminderDays", event.target.checked ? "3" : "off")}
+              />
+              {t("开启到期提醒")}
+            </label>
+            {enabled && (
+              <Field label={t("提前几天提醒")}>
+                <Select
+                  aria-label={t("提前几天提醒")}
+                  value={reminderDays}
+                  onValueChange={(value) => set("expiryReminderDays", value)}
+                  options={[
+                    { value: "global", label: t("跟随全局设置") },
+                    ...Array.from(new Set([0, 1, 3, 7, 14, 30, 60, 90, Number(reminderDays)]))
+                      .filter(Number.isInteger)
+                      .sort((a, b) => a - b)
+                      .map((d) => ({
+                        value: String(d),
+                        label: d === 0 ? t("当天") : t("提前 {0} 天", d),
+                      })),
+                  ]}
+                />
+              </Field>
+            )}
+          </>
+        ) : null}
       </div>
     </fieldset>
   );

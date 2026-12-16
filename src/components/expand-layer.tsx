@@ -277,7 +277,11 @@ function AssetDetail({ asset }: { asset: ExpandState }) {
           }
           onClose={() => setConfirmDelete(false)}
           description={
-            managedCard ? t("也会删除已保存的加密卡片资料，需要解锁密钥库。") : undefined
+            managedCard
+              ? t("也会删除已保存的加密卡片资料，需要解锁密钥库。")
+              : currentServer?.expiresAt && currentServer.expiryReminderDays !== "off"
+                ? t("此服务器的到期提醒也会一并移除。")
+                : undefined
           }
           onConfirm={async () => {
             const api = vaultApi();

@@ -1,3 +1,5 @@
+import { normalizeExpiryReminderDays } from "../../electron/services/renewals.mjs";
+
 /** @typedef {import("./types").Server} Server */
 /** @typedef {Record<string, string>} Form */
 
@@ -53,6 +55,12 @@ export function serverAssetFromDraft({ id, form, existing: prev, tags, pendingLa
   const name = (form.name ?? prev?.name ?? "").trim() || "unnamed";
   return {
     ...prev,
+    expiryReminderDays:
+      form.expiryReminderDays === undefined
+        ? prev?.expiryReminderDays
+        : normalizeExpiryReminderDays(
+            form.expiryReminderDays === "off" ? "off" : Number(form.expiryReminderDays),
+          ),
     id,
     sshConfigured: mode === "ssh" ? true : prev ? prev.sshConfigured : false,
     imageDataUrl: form.imageDataUrl ?? prev?.imageDataUrl ?? "",

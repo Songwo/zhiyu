@@ -9,7 +9,8 @@ import { t } from "@/lib/i18n";
 import { useAppStore } from "@/lib/store";
 import type { Reminder } from "@/lib/types";
 import { cn } from "@/lib/utils";
-import { REPEAT_LABEL } from "@/lib/reminder-labels";
+import { expiryReminderLabel, REPEAT_LABEL } from "@/lib/reminder-labels";
+import { formatBilling } from "@/lib/billing";
 import { Button } from "./ui/button";
 import { EditorDialog } from "./ui/editor-dialog";
 import { Field, Input, Select, Textarea } from "./ui/input";
@@ -31,6 +32,14 @@ function blank(title = "", repeat: Reminder["repeat"] = "none", leadDays = 3): R
 /** 费用与续费页的「备忘提醒」：自己写的事项与日期，大号倒计时。 */
 export function RemindersSection({ sectionId }: { sectionId: string }) {
   const reminders = useAppStore((s) => s.reminders);
+  const servers = useAppStore((s) => s.servers);
+  const expiring = useMemo(
+    () =>
+      servers
+        .filter((s) => !s.demo && s.expiresAt && s.expiryReminderDays !== "off")
+        .sort((a, b) => a.expiresAt!.localeCompare(b.expiresAt!)),
+    [servers],
+  );
   const hydrated = useAppStore((s) => s.hydrated);
   const [editing, setEditing] = useState<Reminder | null>(null);
   const [showDone, setShowDone] = useState(false);
@@ -49,7 +58,7 @@ export function RemindersSection({ sectionId }: { sectionId: string }) {
       id={sectionId}
       tabIndex={-1}
       title={t("备忘提醒")}
-      description={t("自己写的事项与日期：证件、保修、交费、续费……到期前按设定天数提醒")}
+      description={t("查看资产到期提醒，或为其他事项新建普通提醒。")}
       aria-label={t("备忘提醒")}
       action={
         <div className="flex items-center gap-2">
@@ -61,7 +70,52 @@ export function RemindersSection({ sectionId }: { sectionId: string }) {
         </div>
       }
     >
-      {active.length === 0 ? (
+      {expiring.length > 0 && (
+        <div className="reminder-grid">
+          {expiring.map((server) => (
+            <article
+              key={server.id}
+              className="reminder-card"
+              aria-label={t("资产到期：{0}", server.name)}
+            >
+              <div className="min-w-0 flex-1">
+                <h3>{server.name}</h3>
+                <p className="reminder-meta">
+                  {t("资产到期")} · {server.expiresAt} ·{" "}
+                  {expiryReminderLabel(server.expiryReminderDays)}
+                </p>
+                {server.billing && <p className="reminder-note">{formatBilling(server.billing)}</p>}
+              </div>
+              <div className="reminder-actions">
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={(event) => {
+                    const {
+                      x,
+                      y,
+                      width: w,
+                      height: h,
+                    } = event.currentTarget.getBoundingClientRect();
+                    state.setExpanded({ kind: "server", id: server.id, origin: { x, y, w, h } });
+                  }}
+                >
+                  {t("查看资产")}
+                </Button>
+                <Button
+                  size="icon-sm"
+                  variant="ghost"
+                  aria-label={t("编辑 {0}", server.name)}
+                  onClick={() => state.openComposer("server", server.id)}
+                >
+                  <Pencil className="size-4" />
+                </Button>
+              </div>
+            </article>
+          ))}
+        </div>
+      )}
+      {active.length === 0 && expiring.length === 0 ? (
         <div className="reminder-empty">
           <BellRing aria-hidden="true" />
           <p>{t("还没有提醒。从常见事项开始：")}</p>
@@ -78,66 +132,69 @@ export function RemindersSection({ sectionId }: { sectionId: string }) {
           </div>
         </div>
       ) : (
-        <div className="reminder-grid">
-          {active.map(({ r, days }) => (
-            <article
-              key={r.id}
-              className="reminder-card"
-              data-tone={days < 0 ? "over" : days <= r.leadDays ? "due" : "later"}
-              aria-label={t("提醒 {0}", r.title)}
-            >
-              <div className="reminder-count">
-                <strong>{days === 0 ? t("今天") : Math.abs(days)}</strong>
-                {days !== 0 && <span>{days > 0 ? t("天后") : t("天前到期")}</span>}
-              </div>
-              <div className="min-w-0 flex-1">
-                <h3>{r.title}</h3>
-                <p className="reminder-meta">
-                  {r.dueAt} · {t(REPEAT_LABEL[r.repeat])} · {t("提前 {0} 天提醒", r.leadDays)}
-                </p>
-                {r.note && <p className="reminder-note">{r.note}</p>}
-              </div>
-              <div className="reminder-actions">
-                <Button
-                  size="icon-sm"
-                  variant="ghost"
-                  aria-label={t("完成 {0}", r.title)}
-                  title={
-                    r.repeat === "none"
-                      ? t("完成")
-                      : t("完成这一次，顺延到 {0}", shiftDay(r.dueAt, r.repeat))
-                  }
-                  onClick={() => {
-                    const before = r;
-                    state.completeReminder(r.id);
-                    const after = useAppStore.getState().reminders.find((x) => x.id === r.id);
-                    toast.success(
-                      after?.done
-                        ? t("已完成「{0}」", r.title)
-                        : t("已完成，下次 {0}", after?.dueAt ?? ""),
-                      {
-                        action: {
-                          label: t("撤销"),
-                          onClick: () => useAppStore.getState().upsertReminder(before),
+        active.length > 0 && (
+          <div className="reminder-grid">
+            {active.map(({ r, days }) => (
+              <article
+                key={r.id}
+                className="reminder-card"
+                data-tone={days < 0 ? "over" : days <= r.leadDays ? "due" : "later"}
+                aria-label={t("提醒 {0}", r.title)}
+              >
+                <div className="reminder-count">
+                  <strong>{days === 0 ? t("今天") : Math.abs(days)}</strong>
+                  {days !== 0 && <span>{days > 0 ? t("天后") : t("天前到期")}</span>}
+                </div>
+                <div className="min-w-0 flex-1">
+                  <h3>{r.title}</h3>
+                  <p className="reminder-meta">
+                    {t("普通提醒")} · {r.dueAt} · {t(REPEAT_LABEL[r.repeat])} ·{" "}
+                    {t("提前 {0} 天提醒", r.leadDays)}
+                  </p>
+                  {r.note && <p className="reminder-note">{r.note}</p>}
+                </div>
+                <div className="reminder-actions">
+                  <Button
+                    size="icon-sm"
+                    variant="ghost"
+                    aria-label={t("完成 {0}", r.title)}
+                    title={
+                      r.repeat === "none"
+                        ? t("完成")
+                        : t("完成这一次，顺延到 {0}", shiftDay(r.dueAt, r.repeat))
+                    }
+                    onClick={() => {
+                      const before = r;
+                      state.completeReminder(r.id);
+                      const after = useAppStore.getState().reminders.find((x) => x.id === r.id);
+                      toast.success(
+                        after?.done
+                          ? t("已完成「{0}」", r.title)
+                          : t("已完成，下次 {0}", after?.dueAt ?? ""),
+                        {
+                          action: {
+                            label: t("撤销"),
+                            onClick: () => useAppStore.getState().upsertReminder(before),
+                          },
                         },
-                      },
-                    );
-                  }}
-                >
-                  <Check className="size-4" />
-                </Button>
-                <Button
-                  size="icon-sm"
-                  variant="ghost"
-                  aria-label={t("编辑 {0}", r.title)}
-                  onClick={() => setEditing(r)}
-                >
-                  <Pencil className="size-4" />
-                </Button>
-              </div>
-            </article>
-          ))}
-        </div>
+                      );
+                    }}
+                  >
+                    <Check className="size-4" />
+                  </Button>
+                  <Button
+                    size="icon-sm"
+                    variant="ghost"
+                    aria-label={t("编辑 {0}", r.title)}
+                    onClick={() => setEditing(r)}
+                  >
+                    <Pencil className="size-4" />
+                  </Button>
+                </div>
+              </article>
+            ))}
+          </div>
+        )
       )}
       {done.length > 0 && (
         <div className="reminder-done">

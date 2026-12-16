@@ -87,7 +87,9 @@ export function notificationCandidates(snapshot, now = Date.now(), { leadDays = 
     }
   }
   // 服务器（VPS）和服务资产的到期日是可选字段，只在填写后提醒。
-  for (const x of extraExpiryCandidates(snapshot, new Date(now), leadDays)) {
+  for (const x of extraExpiryCandidates(snapshot, new Date(now), Infinity)) {
+    const windowDays = x.expiryReminderDays ?? leadDays;
+    if (windowDays === "off" || x.days > windowDays) continue;
     out.push({
       key: `${x.kind}:${x.id}:expiry:${x.date}:${x.days <= 0 ? "expired" : x.days <= 7 ? "week" : "soon"}`,
       kind: x.kind,
