@@ -7,6 +7,14 @@ import { join, dirname, resolve } from "node:path";
 import { tmpdir } from "node:os";
 import { DesktopUpdater, verifyInstaller } from "./app-updater.mjs";
 
+test("未打包的桌面客户端无需原生更新引擎即可启动", async () => {
+  const updater = new DesktopUpdater({ engine: null, supported: false, current: "1.17.14" });
+  assert.equal(updater.status().state, "idle");
+  assert.equal((await updater.check()).state, "unavailable");
+  assert.equal((await updater.download()).state, "error");
+  assert.equal((await updater.install()).state, "error");
+});
+
 async function fixture(t) {
   const directory = await mkdtemp(join(tmpdir(), "zhiyu-updater-test-"));
   t.after(async () => {

@@ -1387,20 +1387,22 @@ function registerIpc() {
     portable: PORTABLE,
   }));
 
-  const updateEngine = electronUpdater.autoUpdater;
-  updateEngine.setFeedURL({
+  // 读取 autoUpdater 就会解析原生版本号。直接运行入口时可能是 0.0。
+  const supportsUpdates = app.isPackaged && ["win32", "darwin"].includes(process.platform);
+  const updateEngine = supportsUpdates ? electronUpdater.autoUpdater : null;
+  updateEngine?.setFeedURL({
     provider: "github",
     owner: "Songwo",
     repo: "zhiyu",
     private: false,
     releaseType: "release",
   });
-  if (process.platform === "win32" && app.isPackaged && !PORTABLE)
+  if (updateEngine && process.platform === "win32" && !PORTABLE)
     updateEngine.installDirectory = dirname(process.execPath);
   const updates = new DesktopUpdater({
     engine: updateEngine,
     current: APP_VERSION,
-    supported: app.isPackaged && ["win32", "darwin"].includes(process.platform),
+    supported: supportsUpdates,
     // 便携版只检查新版本，由用户下载新压缩包覆盖，不运行安装器。
     manual: PORTABLE || process.platform === "darwin",
     manualKind: process.platform === "darwin" ? "platform" : "portable",

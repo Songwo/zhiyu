@@ -41,6 +41,7 @@ export class DesktopUpdater {
     };
     this.job = null;
     this.downloaded = null;
+    if (!supported) return;
     engine.autoDownload = false;
     engine.autoInstallOnAppQuit = false;
     engine.allowPrerelease = false;
