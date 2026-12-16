@@ -7087,7 +7087,7 @@ p {
    ========================================================================== */
 .reminder-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 350px), 1fr));
   gap: 12px;
 }
 .reminder-card {
@@ -7229,4 +7229,56 @@ p {
 
 .typed-delete-form {
   padding: 20px 24px 24px;
+}
+
+.agenda-filter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 4px 4px 8px;
+  border-bottom: 1px solid var(--color-line);
+}
+.agenda-filter button {
+  flex: 1 0 auto;
+  border-radius: 10px;
+  padding: 8px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--color-muted);
+}
+.agenda-filter span {
+  margin-inline-start: 4px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+.agenda-filter button:hover,
+.agenda-filter button[aria-pressed="true"] {
+  background: var(--color-selected);
+  color: var(--color-ink);
+}
+.reminder-grid + .reminder-grid {
+  margin-top: 12px;
+}
+.reminder-card {
+  container-type: inline-size;
+  gap: 12px;
+  padding: 16px;
+}
+@container (max-width: 325px) {
+  .reminder-card .reminder-count {
+    min-width: 52px;
+    padding: 8px 4px;
+  }
+  .reminder-count strong {
+    font-size: 20px;
+  }
+  .reminder-actions button {
+    padding-inline: 4px;
+  }
+}
+@media (pointer: coarse) {
+  .agenda-filter button, .reminder-actions button {
+    min-height: 44px;
+    min-width: 44px;
+  }
 }

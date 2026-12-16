@@ -2163,7 +2163,16 @@ export const EN: Record<string, string> = {
   "按项目或用途打标签，跨类型一起查看和筛选。":
     "Tag assets by project or purpose to view and filter them together.",
   近期续费: "Upcoming renewals",
-  "未来 14 天内到期或按周期续费的 {0} 项": "{0} items due or renewing in the next 14 days",
+  "近 30 天过期的资产、逾期提醒和未来 14 天的待办": "Assets expired in the last 30 days, overdue reminders and the next 14 days",
+  "已逾期": "Overdue",
+  "清空搜索": "Clear search",
+  "7 天内": "Next 7 days",
+  "待办时间范围": "Due date filter",
+  "这个时间范围内没有待办。": "Nothing due in this period.",
+  "查看全部 {0} 项待办": "Show all {0} tasks",
+  "搜索资产名、提醒、备注或日期": "Search assets, reminders, notes or dates",
+  "{0} 项待办": "{0} tasks",
+  "没有匹配的待办。": "No matching tasks.",
   从常用订阅开始: "Start from a common subscription",
   "选一个模板，金额、周期和下次续费日都已填好，保存前可以修改。价格以实际账单为准。":
     "Pick a template with the amount, cycle and next renewal date filled in. Edit before saving; your bill is the source of truth.",

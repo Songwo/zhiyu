@@ -2,6 +2,7 @@ import { BellRing, Check, Pencil, Plus, RotateCcw, Trash2 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { daysUntil, localDay, shiftDay } from "../../electron/services/reminders.mjs";
+import { useLocalDay } from "@/lib/use-local-day";
 import { newId } from "@/lib/asset-types";
 import { isDesktop } from "@/lib/desktop";
 import { isWeb } from "@/lib/web";
@@ -43,14 +44,21 @@ export function RemindersSection({ sectionId }: { sectionId: string }) {
   const hydrated = useAppStore((s) => s.hydrated);
   const [editing, setEditing] = useState<Reminder | null>(null);
   const [showDone, setShowDone] = useState(false);
+  const today = useLocalDay();
+  const [query, setQuery] = useState("");
   const active = useMemo(() => {
-    const now = new Date();
+    const now = new Date(today + "T12:00:00");
     return reminders
       .filter((r) => !r.done)
       .map((r) => ({ r, days: daysUntil(r.dueAt, now) }))
       .sort((a, b) => a.days - b.days);
-  }, [reminders]);
+  }, [reminders, today]);
+  const needle = query.trim().toLowerCase();
+  const matches = (text: string) => text.toLowerCase().includes(needle);
+  const assets = expiring.filter((s) => matches([s.name, s.expiresAt].join(" ")));
+  const memos = active.filter(({ r }) => matches([r.title, r.note, r.dueAt].join(" ")));
   const done = reminders.filter((r) => r.done);
+  const hasItems = active.length + expiring.length > 0;
   if (!hydrated) return null;
   const state = useAppStore.getState();
   return (
@@ -70,52 +78,81 @@ export function RemindersSection({ sectionId }: { sectionId: string }) {
         </div>
       }
     >
-      {expiring.length > 0 && (
-        <div className="reminder-grid">
-          {expiring.map((server) => (
-            <article
-              key={server.id}
-              className="reminder-card"
-              aria-label={t("资产到期：{0}", server.name)}
-            >
-              <div className="min-w-0 flex-1">
-                <h3>{server.name}</h3>
-                <p className="reminder-meta">
-                  {t("资产到期")} · {server.expiresAt} ·{" "}
-                  {expiryReminderLabel(server.expiryReminderDays)}
-                </p>
-                {server.billing && <p className="reminder-note">{formatBilling(server.billing)}</p>}
-              </div>
-              <div className="reminder-actions">
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  onClick={(event) => {
-                    const {
-                      x,
-                      y,
-                      width: w,
-                      height: h,
-                    } = event.currentTarget.getBoundingClientRect();
-                    state.setExpanded({ kind: "server", id: server.id, origin: { x, y, w, h } });
-                  }}
-                >
-                  {t("查看资产")}
-                </Button>
-                <Button
-                  size="icon-sm"
-                  variant="ghost"
-                  aria-label={t("编辑 {0}", server.name)}
-                  onClick={() => state.openComposer("server", server.id)}
-                >
-                  <Pencil className="size-4" />
-                </Button>
-              </div>
-            </article>
-          ))}
+      {(hasItems || query) && (
+        <div className="mb-3 flex items-center gap-3">
+          <Input
+            type="search"
+            placeholder={t("搜索资产名、提醒、备注或日期")}
+            aria-label={t("搜索资产名、提醒、备注或日期")}
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+          <span className="shrink-0 text-xs text-muted" aria-live="polite">
+            {t("{0} 项待办", assets.length + memos.length)}
+          </span>
         </div>
       )}
-      {active.length === 0 && expiring.length === 0 ? (
+      {needle && !assets.length && !memos.length && (
+        <div className="reminder-empty">
+          <p>{t("没有匹配的待办。")}</p>
+          <Button variant="outline" size="sm" onClick={() => setQuery("")}>
+            {t("清空搜索")}
+          </Button>
+        </div>
+      )}
+      {assets.length > 0 && (
+        <div className="reminder-grid">
+          {assets.map((server) => {
+            const days = daysUntil(server.expiresAt!, new Date(today + "T12:00:00"));
+            return (
+              <article
+                key={server.id}
+                data-tone={days < 0 ? "over" : days <= 7 ? "due" : "later"}
+                className="reminder-card"
+                aria-label={t("资产到期：{0}", server.name)}
+              >
+                <Countdown days={days} />
+                <div className="min-w-0 flex-1">
+                  <h3>{server.name}</h3>
+                  <p className="reminder-meta">
+                    {t("资产到期")} · {server.expiresAt} ·{" "}
+                    {expiryReminderLabel(server.expiryReminderDays)}
+                  </p>
+                  {server.billing && (
+                    <p className="reminder-note">{formatBilling(server.billing)}</p>
+                  )}
+                </div>
+                <div className="reminder-actions">
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={(event) => {
+                      const {
+                        x,
+                        y,
+                        width: w,
+                        height: h,
+                      } = event.currentTarget.getBoundingClientRect();
+                      state.setExpanded({ kind: "server", id: server.id, origin: { x, y, w, h } });
+                    }}
+                  >
+                    {t("查看资产")}
+                  </Button>
+                  <Button
+                    size="icon-sm"
+                    variant="ghost"
+                    aria-label={t("编辑 {0}", server.name)}
+                    onClick={() => state.openComposer("server", server.id)}
+                  >
+                    <Pencil className="size-4" />
+                  </Button>
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      )}
+      {!hasItems && !needle ? (
         <div className="reminder-empty">
           <BellRing aria-hidden="true" />
           <p>{t("还没有提醒。从常见事项开始：")}</p>
@@ -132,19 +169,16 @@ export function RemindersSection({ sectionId }: { sectionId: string }) {
           </div>
         </div>
       ) : (
-        active.length > 0 && (
+        memos.length > 0 && (
           <div className="reminder-grid">
-            {active.map(({ r, days }) => (
+            {memos.map(({ r, days }) => (
               <article
                 key={r.id}
                 className="reminder-card"
                 data-tone={days < 0 ? "over" : days <= r.leadDays ? "due" : "later"}
                 aria-label={t("提醒 {0}", r.title)}
               >
-                <div className="reminder-count">
-                  <strong>{days === 0 ? t("今天") : Math.abs(days)}</strong>
-                  {days !== 0 && <span>{days > 0 ? t("天后") : t("天前到期")}</span>}
-                </div>
+                <Countdown days={days} />
                 <div className="min-w-0 flex-1">
                   <h3>{r.title}</h3>
                   <p className="reminder-meta">
@@ -364,5 +398,14 @@ function BrowserNotifyButton() {
       <BellRing className="size-4" />
       {t("开启浏览器通知")}
     </Button>
+  );
+}
+
+function Countdown({ days }: { days: number }) {
+  return (
+    <div className="reminder-count">
+      <strong>{days === 0 ? t("今天") : Math.abs(days)}</strong>
+      {days !== 0 && <span>{days > 0 ? t("天后") : t("天前到期")}</span>}
+    </div>
   );
 }

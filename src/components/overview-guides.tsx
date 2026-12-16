@@ -1,7 +1,8 @@
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { ArrowUpRight, CalendarDays, Check } from "lucide-react";
 import { useShallow } from "zustand/react/shallow";
-import { renewalCalendar } from "../../electron/services/renewals.mjs";
+import { dueAgenda } from "@/lib/due-agenda";
+import { useLocalDay } from "@/lib/use-local-day";
 import { formatBilling } from "@/lib/billing";
 import { createAsset } from "@/lib/create-asset";
 import { useDocuments } from "@/lib/documents";
@@ -14,7 +15,6 @@ import { cn } from "@/lib/utils";
 import { PageSection } from "./ui/page";
 import { MarkRenewedButton } from "./mark-renewed";
 import { countdown, REPEAT_LABEL } from "@/lib/reminder-labels";
-import { daysUntil } from "../../electron/services/reminders.mjs";
 
 /** 首页「快速开始」：五步清单，按已有资料自动打勾；全部完成或收起后不再显示。 */
 export function QuickStart() {
@@ -112,11 +112,6 @@ export function QuickStart() {
   );
 }
 
-const pad = (n: number) => String(n).padStart(2, "0");
-const dayKey = (date: Date) =>
-  `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
-
-/** 首页「近期续费」：未来 14 天的到期与按周期推算的续费，点进资产详情或续费日历。 */
 export function UpcomingRenewals({ showEmpty = false }: { showEmpty?: boolean }) {
   // 「今天」取浏览器时钟，与服务端可能不是同一天；资料载入后再渲染。
   const hydrated = useAppStore((s) => s.hydrated);
@@ -130,28 +125,24 @@ export function UpcomingRenewals({ showEmpty = false }: { showEmpty?: boolean })
       certs: s.certs,
     })),
   );
-  const entries = useMemo(() => {
-    const today = new Date();
-    const end = new Date(today);
-    end.setDate(end.getDate() + 14);
-    return renewalCalendar(snapshot, { from: dayKey(today), to: dayKey(end) });
-  }, [snapshot]);
+  const today = useLocalDay();
   const reminders = useAppStore((s) => s.reminders);
-  const memos = useMemo(() => {
-    const now = new Date();
-    return reminders
-      .filter((r) => !r.done)
-      .map((r) => ({ r, days: daysUntil(r.dueAt, now) }))
-      .filter(({ days }) => days <= 14)
-      .sort((a, b) => a.days - b.days);
-  }, [reminders]);
-  const total = entries.length + memos.length;
+  const agenda = useMemo(() => dueAgenda(snapshot, reminders, today), [snapshot, reminders, today]);
+  const [scope, setScope] = useState(0);
+  const [expanded, setExpanded] = useState(false);
+  const total = agenda.length;
+  const groups = [
+    { label: t("全部"), items: agenda },
+    { label: t("已逾期"), items: agenda.filter((x) => x.days < 0) },
+    { label: t("7 天内"), items: agenda.filter((x) => x.days >= 0 && x.days <= 7) },
+  ];
+  const filtered = groups[scope].items;
   if (!hydrated || (!total && !showEmpty)) return null;
   const state = useAppStore.getState();
   return (
     <PageSection
       title={t("近期续费")}
-      description={total > 0 ? t("未来 14 天内到期或按周期续费的 {0} 项", total) : undefined}
+      description={total > 0 ? t("近 30 天过期的资产、逾期提醒和未来 14 天的待办") : undefined}
       aria-label={t("近期续费")}
       action={
         <button type="button" className="section-link" onClick={() => state.setView("renewals")}>
@@ -167,89 +158,123 @@ export function UpcomingRenewals({ showEmpty = false }: { showEmpty?: boolean })
         </p>
       ) : (
         <div className="upcoming-list">
-          {memos.slice(0, 3).map(({ r, days }) => (
-            <div key={r.id} className="renewal-row">
+          <div className="agenda-filter" role="group" aria-label={t("待办时间范围")}>
+            {groups.map(({ label, items }, index) => (
               <button
+                key={label}
                 type="button"
-                className="upcoming-row"
-                data-kind="reminder"
-                onClick={() => state.setView("renewals")}
-              >
-                <span className="date-block" aria-label={r.dueAt}>
-                  <span className="date-block-month">{r.dueAt.slice(5, 7)}</span>
-                  <span className="date-block-day">{r.dueAt.slice(8, 10)}</span>
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="upcoming-name">{r.title}</span>
-                  <span className="upcoming-meta">
-                    <i aria-hidden="true" />
-                    {t("提醒")} · {t(REPEAT_LABEL[r.repeat])}
-                  </span>
-                </span>
-                <span
-                  className={cn(
-                    "due-pill",
-                    days <= 3 ? "text-crit" : days <= 7 ? "text-warn" : "text-muted",
-                  )}
-                >
-                  {countdown(days)}
-                </span>
-              </button>
-              <button
-                type="button"
-                className="renewed-action"
-                aria-label={t("完成 {0}", r.title)}
-                onClick={() => state.completeReminder(r.id)}
-              >
-                <Check aria-hidden="true" />
-                <span>{t("完成")}</span>
-              </button>
-            </div>
-          ))}
-          {entries.slice(0, Math.max(2, 5 - memos.length)).map((entry) => (
-            <div key={entry.key} className="renewal-row">
-              <button
-                type="button"
-                className="upcoming-row"
-                data-kind={entry.kind}
-                onClick={(event) => {
-                  if (entry.kind === "phone") {
-                    state.openPhones({ id: entry.id });
-                    return;
-                  }
-                  const rect = event.currentTarget.getBoundingClientRect();
-                  state.setExpanded({
-                    kind: entry.kind,
-                    id: entry.id,
-                    origin: { x: rect.x, y: rect.y, w: rect.width, h: rect.height },
-                  });
+                aria-pressed={scope === index}
+                onClick={() => {
+                  setScope(index);
+                  setExpanded(false);
                 }}
               >
-                <span className="date-block" aria-label={entry.date}>
-                  <span className="date-block-month">{entry.date.slice(5, 7)}</span>
-                  <span className="date-block-day">{entry.date.slice(8, 10)}</span>
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="upcoming-name">{entry.name}</span>
-                  <span className="upcoming-meta">
-                    <i aria-hidden="true" />
-                    {t(entry.kind === "phone" ? "号码" : KIND_LABEL[entry.kind])}
-                    {entry.billing ? ` · ${formatBilling(entry.billing)}` : ""}
-                    {entry.projected ? ` · ${t("按周期推算")}` : ""}
-                  </span>
-                </span>
-                <span
-                  className={cn(
-                    "due-pill",
-                    entry.days <= 3 ? "text-crit" : entry.days <= 7 ? "text-warn" : "text-muted",
-                  )}
-                >
-                  {entry.days === 0 ? t("今天") : t("{0} 天后", entry.days)}
-                </span>
+                {label} <span>{items.length}</span>
               </button>
-              <MarkRenewedButton entry={entry} projected={entry.projected} />
-            </div>
-          ))}
+            ))}
+          </div>
+          {!filtered.length && (
+            <p className="overview-quiet-state">{t("这个时间范围内没有待办。")}</p>
+          )}
+          {(expanded ? filtered : filtered.slice(0, 5)).map((item) => {
+            if ("r" in item) {
+              const { r, days } = item;
+              return (
+                <div key={"memo:" + r.id} className="renewal-row">
+                  <button
+                    type="button"
+                    className="upcoming-row"
+                    data-kind="reminder"
+                    onClick={() => state.setView("renewals")}
+                  >
+                    <span className="date-block" aria-label={r.dueAt}>
+                      <span className="date-block-month">{r.dueAt.slice(5, 7)}</span>
+                      <span className="date-block-day">{r.dueAt.slice(8, 10)}</span>
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="upcoming-name">{r.title}</span>
+                      <span className="upcoming-meta">
+                        <i aria-hidden="true" />
+                        {t("提醒")} · {t(REPEAT_LABEL[r.repeat])}
+                      </span>
+                    </span>
+                    <span
+                      className={cn(
+                        "due-pill",
+                        days <= 3 ? "text-crit" : days <= 7 ? "text-warn" : "text-muted",
+                      )}
+                    >
+                      {countdown(days)}
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    className="renewed-action"
+                    aria-label={t("完成 {0}", r.title)}
+                    onClick={() => state.completeReminder(r.id)}
+                  >
+                    <Check aria-hidden="true" />
+                    <span>{t("完成")}</span>
+                  </button>
+                </div>
+              );
+            }
+            const { entry } = item;
+            return (
+              <div key={entry.key} className="renewal-row">
+                <button
+                  type="button"
+                  className="upcoming-row"
+                  data-kind={entry.kind}
+                  onClick={(event) => {
+                    if (entry.kind === "phone") {
+                      state.openPhones({ id: entry.id });
+                      return;
+                    }
+                    const rect = event.currentTarget.getBoundingClientRect();
+                    state.setExpanded({
+                      kind: entry.kind,
+                      id: entry.id,
+                      origin: { x: rect.x, y: rect.y, w: rect.width, h: rect.height },
+                    });
+                  }}
+                >
+                  <span className="date-block" aria-label={entry.date}>
+                    <span className="date-block-month">{entry.date.slice(5, 7)}</span>
+                    <span className="date-block-day">{entry.date.slice(8, 10)}</span>
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="upcoming-name">{entry.name}</span>
+                    <span className="upcoming-meta">
+                      <i aria-hidden="true" />
+                      {t(entry.kind === "phone" ? "号码" : KIND_LABEL[entry.kind])}
+                      {entry.billing ? ` · ${formatBilling(entry.billing)}` : ""}
+                      {entry.projected ? ` · ${t("按周期推算")}` : ""}
+                    </span>
+                  </span>
+                  <span
+                    className={cn(
+                      "due-pill",
+                      entry.days <= 3 ? "text-crit" : entry.days <= 7 ? "text-warn" : "text-muted",
+                    )}
+                  >
+                    {countdown(entry.days)}
+                  </span>
+                </button>
+                <MarkRenewedButton entry={entry} projected={entry.projected} />
+              </div>
+            );
+          })}
+          {filtered.length > 5 && (
+            <button
+              type="button"
+              className="section-link justify-self-center py-3"
+              aria-expanded={expanded}
+              onClick={() => setExpanded((v) => !v)}
+            >
+              {expanded ? t("收起") : t("查看全部 {0} 项待办", filtered.length)}
+            </button>
+          )}
         </div>
       )}
     </PageSection>

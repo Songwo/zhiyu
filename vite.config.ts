@@ -149,6 +149,7 @@ export default defineConfig(({ command, isPreview }) => ({
   server: {
     host: "0.0.0.0",
     port: 8080,
+    watch: { ignored: ["**/release/**", "**/.claude/**"] },
     strictPort: true,
   },
   preview: {

@@ -131,7 +131,7 @@ async function checkWeb(root) {
     log: { log: () => undefined, error: console.error },
   });
   await new Promise((ready) => web.server.listen(0, "127.0.0.1", ready));
-  const browser = await chromium.launch();
+  const browser = await chromium.launch({ channel: process.env.BROWSER_SMOKE_CHANNEL || undefined });
   try {
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, locale: "zh-CN" });
     await page.goto(`http://127.0.0.1:${web.server.address().port}`);
@@ -159,6 +159,7 @@ for (const [platform, check] of [
   ["desktop", checkDesktop],
   ["web", checkWeb],
 ]) {
+  if (process.argv.includes("--web-only") && platform !== "web") continue;
   const root = await mkdtemp(join(tmpdir(), "zhiyu-expiry-" + platform + "-"));
   try {
     await check(root);
