@@ -6,20 +6,32 @@ import { useAppStore } from "@/lib/store";
 import { assetRows, filterAssetRows } from "@/lib/asset-view";
 import { refKey, updateAssetTags } from "@/lib/operations";
 import { useResourceInventory } from "@/lib/resource-inventory";
-import { updateResourceRelation } from "@/lib/resource-relation-actions";
+import { commitResourceChanges, updateResourceRelation } from "@/lib/resource-relation-actions";
 import { parseTags } from "@/lib/tags";
 import { t } from "@/lib/i18n";
 import { AssetPicker } from "./asset-picker";
 import { Button } from "./ui/button";
 import { Field, Input, Select } from "./ui/input";
 
-export function AssetOrganizer() {
+export function AssetOrganizer({
+  initial = [],
+  onApplied,
+}: {
+  initial?: string[];
+  onApplied?: () => void;
+}) {
   const [open, setOpen] = useState(false);
   return (
     <Dialog.Root open={open} onOpenChange={setOpen}>
       <Dialog.Trigger asChild>
-        <Button variant="ghost" size="icon-sm" title={t("批量整理")} aria-label={t("批量整理")}>
+        <Button
+          variant={initial.length ? "solid" : "ghost"}
+          size={initial.length ? "sm" : "icon-sm"}
+          title={t("批量整理")}
+          aria-label={initial.length ? t("整理所选 {0} 项", initial.length) : t("批量整理")}
+        >
           <ListChecks className="size-4" />
+          {initial.length > 0 && t("整理所选 {0} 项", initial.length)}
         </Button>
       </Dialog.Trigger>
       <Dialog.Portal>
@@ -36,17 +48,23 @@ export function AssetOrganizer() {
               </Button>
             </Dialog.Close>
           </div>
-          <OrganizerBody close={() => setOpen(false)} />
+          <OrganizerBody
+            initial={initial}
+            close={() => {
+              setOpen(false);
+              onApplied?.();
+            }}
+          />
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>
   );
 }
 
-function OrganizerBody({ close }: { close: () => void }) {
+function OrganizerBody({ close, initial }: { close: () => void; initial: string[] }) {
   const { resources } = useResourceInventory();
   const state = useAppStore();
-  const [selected, setSelected] = useState<string[]>([]);
+  const [selected, setSelected] = useState<string[]>(initial);
   const [mode, setMode] = useState<"tags" | "links">("tags");
   const [tagMode, setTagMode] = useState<"add" | "remove">("add");
   const [tags, setTags] = useState("");
@@ -76,9 +94,10 @@ function OrganizerBody({ close }: { close: () => void }) {
         if (!valid || busy) return;
         setBusy(true);
         try {
-          if (mode === "tags")
-            await useAppStore.setState((latest) => updateAssetTags(latest, refs, tags, tagMode));
-          else {
+          if (mode === "tags") {
+            useAppStore.setState((latest) => updateAssetTags(latest, refs, tags, tagMode));
+            await commitResourceChanges();
+          } else {
             const to = targets.find((entry) => refKey(entry) === target);
             if (to) {
               let done = 0;

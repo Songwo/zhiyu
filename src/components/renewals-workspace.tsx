@@ -1,3 +1,4 @@
+import { ForecastPanel } from "./forecast-panel";
 import { useId, useMemo, useState } from "react";
 import {
   CalendarArrowDown,
@@ -64,6 +65,7 @@ export function RenewalsWorkspace() {
   const due = timeline.filter((entry) => entry.days >= 0).length;
   const hydrated = useAppStore((state) => state.hydrated);
   const sectionId = useId();
+  const forecastId = sectionId + "-forecast";
   const calendarId = `${sectionId}-calendar`;
   const timelineId = `${sectionId}-timeline`;
   const remindersId = `${sectionId}-reminders`;
@@ -73,6 +75,7 @@ export function RenewalsWorkspace() {
       <nav className="renewals-section-links" aria-label={t("费用与续费版块")}>
         {(
           [
+            [forecastId, "续费预测"],
             [calendarId, "续费日历"],
             [timelineId, "到期时间线"],
             ...(hydrated ? [[remindersId, "备忘提醒"]] : []),
@@ -93,6 +96,9 @@ export function RenewalsWorkspace() {
           </Button>
         ))}
       </nav>
+      <div id={forecastId} tabIndex={-1}>
+        <ForecastPanel snapshot={snapshot} />
+      </div>
       <RenewalCalendar snapshot={snapshot} sectionId={calendarId} />
       <RemindersSection sectionId={remindersId} />
       <PageSection

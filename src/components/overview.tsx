@@ -1,11 +1,13 @@
+import { OperationsCenter } from "./operations-center";
+import { ForecastPanel } from "./forecast-panel";
+import { useLocalDay } from "@/lib/use-local-day";
 import { hasServerObservation } from "@/lib/server-observation.mjs";
-import { StatusBadge } from "./ui/status-badge";
+
 import { combinedInCny, renewalTimeline, spendSummary } from "../../electron/services/renewals.mjs";
 import { formatMoney } from "@/lib/billing";
 import { useSettings } from "@/lib/settings";
 import { lazy, Suspense, useMemo } from "react";
 import {
-  ArrowUpRight,
   Plus,
   Server,
   Globe,
@@ -46,7 +48,11 @@ export function Overview() {
     })),
   );
   const usdToCny = useSettings((s) => s.usdToCny);
-  const counts = useAppStore(useShallow(attentionOf));
+  const today = useLocalDay();
+  const counts = useAppStore(useShallow((s) => attentionOf(s, new Date(today + "T12:00:00"))));
+  const otherCount = useAppStore(
+    (s) => s.mailboxes.length + s.secrets.length + s.phoneNumbers.length,
+  );
   const setView = useAppStore((s) => s.setView);
   const nodes = useMemo(() => servers.flatMap((server) => server.nodes ?? []), [servers]);
   const spend = useMemo(() => {
@@ -58,9 +64,11 @@ export function Overview() {
     return {
       value:
         combined && parts.length > 1 ? formatMoney(combined.monthly, "CNY") : parts.join(" + "),
-      due: renewalTimeline(costs, { withinDays: 30 }).filter((entry) => entry.days >= 0).length,
+      due: renewalTimeline(costs, { withinDays: 30, now: new Date(today + "T12:00:00") }).filter(
+        (entry) => entry.days >= 0,
+      ).length,
     };
-  }, [costs, usdToCny]);
+  }, [costs, usdToCny, today]);
   const stats: {
     label: string;
     value: number | string;
@@ -121,7 +129,8 @@ export function Overview() {
     domains.length +
     costs.services.length +
     costs.aiAssets.length +
-    costs.certs.length;
+    costs.certs.length +
+    otherCount;
   const statStrip = (
     <section className="stat-strip" aria-label={t("资产摘要")}>
       {stats.map(({ label, value, detail, icon: Icon, view }) => (
@@ -184,45 +193,16 @@ export function Overview() {
       </div>
     </PageSection>
   ) : null;
-  const serverSection = servers.length > 0 && (
-    <PageSection
-      title={t("服务器")}
-      action={
-        <button type="button" className="section-link" onClick={() => setView("servers")}>
-          {t("查看全部")}
-          <ArrowUpRight aria-hidden="true" />
-        </button>
-      }
-    >
-      <div className="row-list">
-        {servers.slice(0, 4).map((server) => (
-          <RowButton
-            key={server.id}
-            className="asset-summary-row"
-            icon={Server}
-            title={server.name}
-            detail={server.host}
-            arrow={false}
-            trailing={
-              <StatusBadge status={server.status} pending={!hasServerObservation(server)} />
-            }
-            onClick={(event) => {
-              const rect = event.currentTarget.getBoundingClientRect();
-              useAppStore.getState().setExpanded({
-                kind: "server",
-                id: server.id,
-                origin: { x: rect.x, y: rect.y, w: rect.width, h: rect.height },
-              });
-            }}
-          />
-        ))}
-      </div>
-    </PageSection>
+  const insights = (
+    <div className="overview-data-grid">
+      <OperationsCenter />
+      <ForecastPanel snapshot={costs} compact />
+    </div>
   );
   const headline = assetTotal
     ? counts.total
       ? t("{0} 项资产，{1} 项需要留意", assetTotal, counts.total)
-      : t("{0} 项资产，一切正常", assetTotal)
+      : t("{0} 项资产", assetTotal)
     : t("从添加第一项资产开始");
 
   // 网页版：宽屏仪表盘。上方是这台 VPS 的实时状态，下面左栏资产、右栏续费与动态。
@@ -243,10 +223,11 @@ export function Overview() {
           <HostPulse />
         </Suspense>
         {statStrip}
+        {insights}
         <div className="web-dashboard-grid">
           <div className="web-dashboard-col">
             {attentionSection}
-            {serverSection}
+
             <QuickStart />
           </div>
           <div className="web-dashboard-col">
@@ -270,17 +251,6 @@ export function Overview() {
           {t("添加资产")}
         </Button>
       </header>
-      <div className="overview-data-grid">
-        {attentionSection ?? (
-          <PageSection title={t("待处理事项")} aria-label={t("待处理事项")}>
-            <p className="overview-quiet-state">
-              <CircleCheck aria-hidden="true" />
-              {t("暂无待处理事项")}
-            </p>
-          </PageSection>
-        )}
-        <UpcomingRenewals showEmpty />
-      </div>
       <section className="overview-summary-line" aria-label={t("资产摘要")}>
         {stats.map(({ label, value, view }) => (
           <button type="button" key={view} onClick={() => setView(view)}>
@@ -289,8 +259,24 @@ export function Overview() {
           </button>
         ))}
       </section>
+      <div className="overview-data-grid">
+        <div className="grid min-w-0 gap-5">
+          {attentionSection ?? (
+            <PageSection title={t("待处理事项")} aria-label={t("待处理事项")}>
+              <p className="overview-quiet-state">
+                <CircleCheck aria-hidden="true" />
+                {t("暂无待处理事项")}
+              </p>
+            </PageSection>
+          )}
+          <OperationsCenter />
+        </div>
+        <div className="grid min-w-0 gap-5">
+          <UpcomingRenewals showEmpty />
+          <ForecastPanel snapshot={costs} compact />
+        </div>
+      </div>
       <QuickStart />
-      {serverSection}
       <ActivityJournal />
     </div>
   );

@@ -1,3 +1,4 @@
+import { AssetBrief } from "./asset-brief";
 import { vaultApi } from "@/lib/vault-api";
 import { AssetDocuments } from "./asset-documents";
 const PhoneBindings = lazy(() =>
@@ -64,7 +65,6 @@ import { PROBEABLE, type ProbeKind } from "@/lib/probes";
 import { useAppStore, type ExpandState } from "@/lib/store";
 import type { AssetKind, Server } from "@/lib/types";
 import { t } from "@/lib/i18n";
-import { desktop } from "@/lib/desktop";
 import { useVault } from "@/lib/vault-state";
 import { deleteEncryptedAccount } from "@/lib/account-delete.mjs";
 import { EditorDialog } from "./ui/editor-dialog";
@@ -348,6 +348,7 @@ function AssetDetail({ asset }: { asset: ExpandState }) {
         </div>
       </div>
 
+      <AssetBrief asset={asset} />
       {currentServer && (
         <ServerDetailTabs server={currentServer} tab={serverTab} onChange={setServerTab} />
       )}

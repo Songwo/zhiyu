@@ -111,7 +111,7 @@ export function normalizeExpiryReminderDays(value) {
  * @param {any} snapshot
  * @returns {RenewableAsset[]}
  */
-function renewableAssets(snapshot) {
+export function renewableAssets(snapshot) {
   /** @type {RenewableAsset[]} */
   const out = [];
   /** @param {RenewalKind} kind @param {any} x @param {string} name @param {unknown} date @param {Billing | undefined} billing */

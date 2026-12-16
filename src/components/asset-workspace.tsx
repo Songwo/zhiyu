@@ -1,3 +1,4 @@
+import { AssetOrganizer } from "./asset-organizer";
 import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { useShallow } from "zustand/react/shallow";
 import {
@@ -119,7 +120,11 @@ export function AssetWorkspace() {
       ) : rows.length === 0 ? (
         <p className="workspace-empty">{t("没有匹配的资产")}</p>
       ) : (
-        <AssetTable key={kind ?? "all"} rows={rows} kind={kind} />
+        <AssetTable
+          key={JSON.stringify([kind, query, filter, tagFilter])}
+          rows={rows}
+          kind={kind}
+        />
       )}
     </div>
   );
@@ -421,10 +426,12 @@ function AssetTable({ rows, kind }: { rows: AssetRow[]; kind?: AssetKind }) {
         return [name(t("名称")), type, status, expires(t("到期 / 续费")), cost, tags, actions];
     }
   }, [locale, kind]);
+  const [selection, setSelection] = useState<Record<string, boolean>>({});
   const table = useReactTable({
     data: rows,
     columns,
-    state: { sorting, pagination },
+    state: { sorting, pagination, rowSelection: selection },
+    onRowSelectionChange: setSelection,
     onSortingChange: setSorting,
     onPaginationChange: setPagination,
     getRowId: refKey,
@@ -432,20 +439,45 @@ function AssetTable({ rows, kind }: { rows: AssetRow[]; kind?: AssetKind }) {
     getSortedRowModel: getSortedRowModel(),
     getPaginationRowModel: getPaginationRowModel(),
   });
+  const selected = table.getSelectedRowModel().rows.map((row) => row.id);
   return (
     <>
+      {selected.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2 py-2">
+          <AssetOrganizer initial={selected} onApplied={() => setSelection({})} />
+          <Button size="sm" variant="outline" onClick={() => table.toggleAllRowsSelected(true)}>
+            {t("选择全部 {0} 项结果", rows.length)}
+          </Button>
+          <Button size="sm" variant="ghost" onClick={() => setSelection({})}>
+            {t("取消选择")}
+          </Button>
+        </div>
+      )}
       <div className="asset-table-scroll" tabIndex={0} role="region" aria-label={t("资产表格")}>
         <table
           className="asset-table"
           style={{
-            minWidth: table
-              .getVisibleLeafColumns()
-              .reduce((sum, column) => sum + (column.columnDef.meta?.width ?? 120), 0),
+            minWidth:
+              42 +
+              table
+                .getVisibleLeafColumns()
+                .reduce((sum, column) => sum + (column.columnDef.meta?.width ?? 120), 0),
           }}
         >
           <thead>
             {table.getHeaderGroups().map((group) => (
               <tr key={group.id}>
+                <th className="pick-row">
+                  <input
+                    type="checkbox"
+                    aria-label={t("选择本页资产")}
+                    checked={table.getIsAllPageRowsSelected()}
+                    ref={(el) => {
+                      if (el) el.indeterminate = table.getIsSomePageRowsSelected();
+                    }}
+                    onChange={table.getToggleAllPageRowsSelectedHandler()}
+                  />
+                </th>
                 {group.headers.map((header) => (
                   <th
                     key={header.id}
@@ -480,7 +512,20 @@ function AssetTable({ rows, kind }: { rows: AssetRow[]; kind?: AssetKind }) {
           </thead>
           <tbody>
             {table.getRowModel().rows.map((row) => (
-              <tr key={row.id} data-asset-id={row.original.id} data-asset-kind={row.original.kind}>
+              <tr
+                key={row.id}
+                aria-selected={row.getIsSelected()}
+                data-asset-id={row.original.id}
+                data-asset-kind={row.original.kind}
+              >
+                <td className="pick-row">
+                  <input
+                    type="checkbox"
+                    aria-label={t("选择资产 {0}", row.original.name)}
+                    checked={row.getIsSelected()}
+                    onChange={row.getToggleSelectedHandler()}
+                  />
+                </td>
                 {row.getVisibleCells().map((cell) => (
                   <td key={cell.id}>{flexRender(cell.column.columnDef.cell, cell.getContext())}</td>
                 ))}

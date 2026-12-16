@@ -1,3 +1,4 @@
+import { newId } from "@/lib/asset-types";
 import { CalendarCheck } from "lucide-react";
 import { toast } from "sonner";
 import type { RenewalEntry } from "../../electron/services/renewals.mjs";
@@ -85,15 +86,30 @@ function markRenewed(entry: RenewalEntry, step: NonNullable<ReturnType<typeof re
   }
   if (!undo) return;
   const restore = undo;
+  const renewalId = newId("renewal");
   state.log(
     t("已标记「{0}」续费，下次到期 {1}", entry.name, step.next),
     entry.kind === "phone" ? undefined : entry.kind,
+    entry.billing
+      ? {
+          renewal: {
+            id: renewalId,
+            amount: entry.billing.amount,
+            currency: entry.billing.currency,
+          },
+        }
+      : undefined,
   );
   toast.success(t("已标记续费：下次到期 {0}", step.next), {
     action: {
       label: t("撤销"),
       onClick: () => {
         restore();
+        useAppStore.setState((s) => ({
+          activity: s.activity.map((item) =>
+            item.renewal?.id === renewalId ? { ...item, renewal: undefined } : item,
+          ),
+        }));
         useAppStore.getState().log(t("撤销了「{0}」的续费标记", entry.name));
       },
     },
