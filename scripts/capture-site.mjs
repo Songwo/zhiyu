@@ -199,6 +199,7 @@ try {
     });
     const details = page.getByRole("region", { name: "资产详情", exact: true });
     await details.getByRole("region", { name: "关联资产", exact: true }).waitFor();
+    await details.getByRole("heading", { name: "指标历史", exact: true }).waitFor();
     await capture("detail");
     await details.getByRole("button", { name: /端口与容器/ }).click();
     await details.getByText("starbridge-web", { exact: true }).first().waitFor();
