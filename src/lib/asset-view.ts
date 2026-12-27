@@ -1,4 +1,7 @@
-import { hasServerMetrics, hasServerObservation } from "./server-observation.mjs";
+import { calendarDay, daysUntilDay } from "../../electron/services/renewals.mjs";
+import { hasServerMetrics } from "./server-observation.mjs";
+import { operationalStatus, type Infrastructure } from "./ops-health.ts";
+import { searchTerms } from "./search-terms.ts";
 import type { AssetKind, Billing, ResourceRef, Snapshot, Status, ViewId } from "./types.ts";
 import type { IntegrationRef } from "./integrations.ts";
 import { refKey, type AssetRef } from "./operations.ts";
@@ -9,6 +12,7 @@ export interface AssetRow extends AssetRef {
   tags: string[];
   status: Status;
   pending?: boolean;
+  paused?: boolean;
   expires?: string;
   cpu?: number;
   memory?: number;
@@ -32,6 +36,7 @@ export interface AssetRow extends AssetRef {
   lastRotated?: string;
   serviceCategory?: string;
   serviceTypeName?: string;
+  serviceTypeId?: string;
   url?: string;
   search: string;
 }
@@ -55,13 +60,36 @@ export const GRAPH_KINDS: AssetKind[] = [
   "secret",
 ];
 
+function health(asset: Infrastructure) {
+  const status = operationalStatus(asset);
+  return status === "paused" || status === "pending"
+    ? { pending: true, paused: status === "paused" }
+    : { status };
+}
+
+// 稳定的空数组让单类列表跳过其他类型的采集更新。
+const empty: never[] = [];
+export const selectResourceSnapshot = (state: Snapshot, only?: AssetKind) => ({
+  servers: !only || only === "server" ? state.servers : empty,
+  domains: !only || only === "domain" ? state.domains : empty,
+  mailboxes: !only || only === "mail" ? state.mailboxes : empty,
+  aiAssets: !only || only === "ai" ? state.aiAssets : empty,
+  secrets: !only || only === "secret" ? state.secrets : empty,
+  certs: !only || only === "cert" ? state.certs : empty,
+  services: !only || only === "service" ? (state.services ?? empty) : empty,
+  assetTypes: !only || only === "service" ? (state.assetTypes ?? empty) : empty,
+  phoneNumbers: !only ? (state.phoneNumbers ?? empty) : empty,
+});
+
 export function assetRows(s: Snapshot): AssetRow[] {
+  const typeNames = new Map((s.assetTypes ?? []).map((x) => [x.id, x.name]));
   const row = (
     kind: AssetKind,
     item: { id: string; tags: string[]; status: Status },
     name: string,
     detail: string,
     extra: Partial<AssetRow> = {},
+    keywords: (string | undefined)[] = [],
   ): AssetRow => ({
     kind,
     id: item.id,
@@ -69,41 +97,62 @@ export function assetRows(s: Snapshot): AssetRow[] {
     detail,
     tags: item.tags ?? [],
     status: item.status,
-    search: `${name} ${detail} ${(item.tags ?? []).join(" ")}`.toLocaleLowerCase(),
+    search: [name, detail, ...keywords, ...(item.tags ?? [])].join(" ").toLowerCase(),
     ...extra,
+    expires: calendarDay(extra.expires) || undefined,
   });
   return [
     ...s.servers.map((x) =>
-      row("server", x, x.name, `${x.username}@${x.host}:${x.port}`, {
-        pending: !hasServerObservation(x),
-        cpu: hasServerMetrics(x) ? x.cpu : undefined,
-        memory: hasServerMetrics(x) ? x.memory : undefined,
-        disk: hasServerMetrics(x) ? x.disk : undefined,
-        os: x.os,
-        region: x.region,
-        expires: x.expiresAt,
-        billing: x.billing,
-        integration: x.integration,
-        search:
-          `${x.name} ${x.host} ${x.username} ${x.label} ${x.os} ${x.region} ${x.tags.join(" ")}`.toLocaleLowerCase(),
-      }),
+      row(
+        "server",
+        x,
+        x.name,
+        `${x.username}@${x.host}:${x.port}`,
+        {
+          ...health(x),
+          cpu: hasServerMetrics(x) ? x.cpu : undefined,
+          memory: hasServerMetrics(x) ? x.memory : undefined,
+          disk: hasServerMetrics(x) ? x.disk : undefined,
+          os: x.os,
+          region: x.region,
+          expires: x.expiresAt,
+          billing: x.billing,
+          integration: x.integration,
+        },
+        [x.label, x.os, x.region],
+      ),
     ),
     ...s.domains.map((x) =>
-      row("domain", x, x.name, `${x.registrar} · ${x.dns}`, {
-        expires: x.expiresAt || undefined,
-        registrar: x.registrar,
-        dns: x.dns,
-        autoRenew: x.autoRenew,
-        billing: x.billing,
-        integration: x.integration,
-      }),
+      row(
+        "domain",
+        x,
+        x.name,
+        `${x.registrar} · ${x.dns}`,
+        {
+          ...health(x),
+          expires: x.expiresAt || undefined,
+          registrar: x.registrar,
+          dns: x.dns,
+          autoRenew: x.autoRenew,
+          billing: x.billing,
+          integration: x.integration,
+        },
+        x.nameservers,
+      ),
     ),
     ...s.certs.map((x) =>
-      row("cert", x, x.cn, x.issuer, {
-        expires: x.expiresAt,
-        issuer: x.issuer,
-        search: `${x.cn} ${x.issuer} ${x.sans.join(" ")} ${x.tags.join(" ")}`.toLocaleLowerCase(),
-      }),
+      row(
+        "cert",
+        x,
+        x.cn,
+        x.issuer,
+        {
+          ...health(x),
+          expires: x.expiresAt,
+          issuer: x.issuer,
+        },
+        x.sans,
+      ),
     ),
     ...s.mailboxes.map((x) =>
       row("mail", x, x.address, x.forwardTo || x.domain, {
@@ -124,19 +173,34 @@ export function assetRows(s: Snapshot): AssetRow[] {
       row("secret", x, x.name, x.kind, { secretKind: x.kind, lastRotated: x.lastRotated }),
     ),
     ...(s.services ?? []).map((x) =>
-      row("service", x, x.name, `${x.provider} · ${x.url || x.category}`, {
-        expires: x.expiresAt,
-        billing: x.billing,
-        provider: x.provider,
-        serviceCategory: x.category,
-        serviceTypeName: x.typeId
-          ? s.assetTypes?.find((type) => type.id === x.typeId)?.name
-          : undefined,
-        url: x.url,
-        integration: x.integration,
-      }),
+      row(
+        "service",
+        x,
+        x.name,
+        `${x.provider} · ${x.url || x.category}`,
+        {
+          expires: x.expiresAt,
+          billing: x.billing,
+          provider: x.provider,
+          serviceCategory: x.category,
+          serviceTypeName: typeNames.get(x.typeId ?? ""),
+          serviceTypeId: x.typeId,
+          url: x.url,
+          integration: x.integration,
+        },
+        [x.category, typeNames.get(x.typeId ?? "")],
+      ),
     ),
   ];
+}
+
+export type AssetExpiry = "all" | "overdue" | "week" | "month" | "missing";
+
+interface AssetFilterOptions {
+  expiry?: AssetExpiry;
+  now?: Date;
+  serviceType?: string;
+  services?: Snapshot["services"];
 }
 
 export function filterAssetRows(
@@ -145,16 +209,53 @@ export function filterAssetRows(
   query: string,
   attention: boolean,
   tags: string[],
-): AssetRow[] {
+  options: AssetFilterOptions = {},
+) {
+  return createAssetFilter(rows, view, attention, tags, options)(query);
+}
+
+/** 先算类型、状态、标签和到期范围，连续输入时只做文本匹配。 */
+export function createAssetFilter(
+  rows: AssetRow[],
+  view: ViewId,
+  attention: boolean,
+  tags: string[],
+  options: AssetFilterOptions = {},
+) {
   const kind = VIEW_ASSET_KIND[view];
-  const text = query.trim().toLocaleLowerCase();
-  return rows.filter(
+  const { expiry = "all", now = new Date(), serviceType } = options;
+  const inWindow = (day?: string) => {
+    if (expiry === "all") return true;
+    if (!day) return expiry === "missing";
+    if (expiry === "missing") return false;
+    const days = daysUntilDay(day, now);
+    if (expiry === "overdue") return days < 0;
+    return days >= 0 && days <= (expiry === "week" ? 7 : 30);
+  };
+  const candidates = rows.filter(
     (row) =>
       (!kind || kind === row.kind) &&
+      (!serviceType || serviceType === row.serviceTypeId) &&
       (!attention || (!row.pending && row.status !== "online")) &&
       tags.every((tag) => row.tags.includes(tag)) &&
-      (!text || row.search.includes(text)),
+      inWindow(row.expires),
   );
+  // 自定义字段仅供服务页当前筛选使用，不附加到其他页面或关系图共用的行对象上。
+  let serviceText: string[] | undefined;
+  return (query: string): AssetRow[] => {
+    if (!query.trim() || !candidates.length) return candidates;
+    const matches = searchTerms(query);
+    if (view === "services" && options.services && !serviceText) {
+      const fields = new Map(options.services.map((item) => [item.id, item.fields]));
+      serviceText = candidates.map((row) => {
+        const values = fields.get(row.id);
+        return values
+          ? row.search + " " + Object.values(values).join(" ").toLowerCase()
+          : row.search;
+      });
+    }
+    return candidates.filter((row, i) => matches(serviceText?.[i] ?? row.search));
+  };
 }
 
 // 仅把已保存的关联绘制为边；不依据名称猜测关系，也不暴露凭据。

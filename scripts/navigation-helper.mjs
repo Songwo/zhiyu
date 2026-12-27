@@ -1,3 +1,26 @@
+// 对长页面执行原生键盘定位，验证可滚动区域不会把标题栏挤出屏幕。
+export async function journalKeyboardNavigation(page) {
+  const journal = page.locator(".activity-journal");
+  const bar = page.locator(".app-titlebar, .web-topbar").first();
+  await journal.waitFor();
+  const y = (await bar.boundingBox()).y;
+  await journal.evaluate((el) => el.scrollIntoView({ block: "start", behavior: "instant" }));
+  const today = journal.locator(".activity-day").last();
+  await today.press("Enter");
+  await journal.locator('.activity-day[aria-pressed="true"]').waitFor();
+  await today.press("Enter");
+  await journal.locator('.activity-day[aria-pressed="true"]').waitFor({ state: "detached" });
+  const box = await bar.boundingBox();
+  const day = await today.boundingBox();
+  return (
+    box &&
+    day &&
+    Math.abs(box.y - y) <= 1 &&
+    day.y >= box.y + box.height - 1 &&
+    day.y + day.height < page.viewportSize().height - 55
+  );
+}
+
 // 旧版预览仍使用折叠分组；本地临时验收脚本也可能沿用原入口。
 export async function expandNavigationGroups(page) {
   const navigation = page.getByRole("navigation", { name: "主导航", exact: true });

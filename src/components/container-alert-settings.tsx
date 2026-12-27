@@ -1,27 +1,11 @@
 import { useState } from "react";
 import { toast } from "sonner";
 import { t } from "@/lib/i18n";
-import { useAppStore } from "@/lib/store";
-import {
-  containerAlertRule,
-  serverStatusWithContainerAlerts,
-  type ContainerAlertConfig,
-} from "@/lib/server-services";
+import { changeContainerAlerts } from "@/lib/change-container-alerts";
+import { containerAlertRule } from "@/lib/server-services";
 import type { Server } from "@/lib/types";
 import { Button } from "./ui/button";
 import { Field, Input, Select } from "./ui/input";
-
-/** 在最新资产上合并，避免设置面板覆盖同时返回的 SSH 采集结果。 */
-export function changeContainerAlerts(
-  id: string,
-  change: (config: ContainerAlertConfig, server: Server) => ContainerAlertConfig,
-) {
-  const store = useAppStore.getState(),
-    current = store.servers.find((s) => s.id === id);
-  if (!current) return;
-  const next = { ...current, containerAlerts: change(current.containerAlerts ?? {}, current) };
-  store.upsertServer({ ...next, status: serverStatusWithContainerAlerts(next) });
-}
 
 export function ContainerAlertSettings({ server, now }: { server: Server; now: number }) {
   const [target, setTarget] = useState("");

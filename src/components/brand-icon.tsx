@@ -18,7 +18,7 @@ export function BrandIcon({
   return (
     <span className={cn("builtin-brand-icon", className)} data-brand-icon={brand.id}>
       <img
-        src={`${import.meta.env.BASE_URL}brands/${brand.file}`}
+        src={`${import.meta.env?.BASE_URL ?? "/"}brands/${brand.file}`}
         alt=""
         draggable={false}
         onError={() => setFailed(brand.file)}

@@ -45,3 +45,6 @@ release/
 # 自托管网页版
 dist-web/
 zhiyu-data/
+web-next/.next/
+web-next/next-env.d.ts
+web-next/tsconfig.tsbuildinfo

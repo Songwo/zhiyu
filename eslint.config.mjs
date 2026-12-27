@@ -12,6 +12,8 @@ export default tseslint.config(
       "dist/**",
       "dist-desktop/**",
       "dist-web/**",
+      "web-next/.next/**",
+      "web-next/next-env.d.ts",
       "zhiyu-data/**",
       "release/**",
       // 本机验证日志、临时预览脚本不属于项目源码，也不会提交或打包。
@@ -43,6 +45,15 @@ export default tseslint.config(
         { argsIgnorePattern: "^_", varsIgnorePattern: "^_" },
       ],
       "@typescript-eslint/no-explicit-any": "off",
+    },
+  },
+  {
+    files: ["web-next/app/**/layout.tsx"],
+    rules: {
+      "react-refresh/only-export-components": [
+        "warn",
+        { allowConstantExport: true, allowExportNames: ["metadata"] },
+      ],
     },
   },
   // 页面代码也跑在网页版里；经 http:// 局域网地址打开时没有 crypto.randomUUID，统一用 randomId()。

@@ -231,32 +231,43 @@ function extractSecure(contents, storage) {
   return { entries, failed: [...failed] };
 }
 
-function summarize(contents) {
+/** 桌面备份与服务器恢复预览共用计数规则，不向浏览器发送资产名称或凭据。 */
+export function summarizeWorkspace(state, documents, vault) {
   const assets = {};
   let assetTotal = 0;
+  for (const key of ASSET_COLLECTIONS)
+    if (Array.isArray(state?.[key])) {
+      assets[key] = state[key].length;
+      assetTotal += state[key].length;
+    }
+  const vaultRecords =
+    vault?.records && typeof vault.records === "object" ? Object.keys(vault.records).length : null;
+  const reminders = Array.isArray(state?.reminders) ? state.reminders.length : 0;
+  const links = Array.isArray(state?.links) ? state.links.length : 0;
+  const renewals = Array.isArray(state?.activity)
+    ? state.activity.filter((item) => item?.renewal).length
+    : 0;
+  return { assets, assetTotal, documents, vaultRecords, reminders, links, renewals };
+}
+
+function summarize(contents) {
+  let state;
   try {
     const raw = JSON.parse(contents.get("assets.json")?.toString("utf8") ?? "null");
-    const state = raw?.state ?? raw;
-    for (const key of ASSET_COLLECTIONS)
-      if (Array.isArray(state?.[key])) {
-        assets[key] = state[key].length;
-        assetTotal += state[key].length;
-      }
+    state = raw?.state ?? raw;
   } catch {
     // 资产文件损坏也照原样备份，只是预览不给数量。
   }
-  let vaultRecords = null;
+  let vault;
   try {
-    const vault = JSON.parse(contents.get("vault.enc")?.toString("utf8") ?? "null");
-    if (vault?.records && typeof vault.records === "object")
-      vaultRecords = Object.keys(vault.records).length;
+    vault = JSON.parse(contents.get("vault.enc")?.toString("utf8") ?? "null");
   } catch {
-    vaultRecords = null;
+    // 保留原文件，无法统计的密钥库不显示记录数。
   }
   const documents = [...contents.keys()].filter(
     (path) => path.startsWith("documents/") && path.endsWith(".json"),
   ).length;
-  return { assets, assetTotal, documents, vaultRecords };
+  return summarizeWorkspace(state, documents, vault);
 }
 
 function preview(manifest) {
@@ -481,7 +492,8 @@ export async function openBackup(data, password) {
     compressed.fill(0);
   }
   const { manifest, files } = parseManifest(payload);
-  return { manifest, files, preview: preview(manifest) };
+  // 旧版本可能未统计新资产类型。只根据实际文件展示将要恢复的数量。
+  return { manifest, files, preview: { ...preview(manifest), summary: summarize(files) } };
 }
 
 export async function readBackupFile(path) {
@@ -549,9 +561,13 @@ export async function stageRestore({ root, backup, secureStorage = null, now = n
       await mkdir(dirname(target), { recursive: true });
       await writeFile(target, bytes, { mode: 0o600, flag: "wx" });
     }
+    // 同一秒连续恢复时也要保留两份原资料。重放中断的恢复仍然沿用 ready 里已有的目录。
+    let stamp = backupStamp(now);
+    for (let seconds = 1; await exists(join(root, SNAPSHOT_DIRECTORY, stamp)); seconds++)
+      stamp = backupStamp(new Date(now.getTime() + seconds * 1000));
     const ready = {
       v: 1,
-      stamp: backupStamp(now),
+      stamp,
       files: [...files.keys()],
       backupCreatedAt: backup.manifest.createdAt,
     };

@@ -60,6 +60,31 @@ test("搜索匹配中英文、多关键词和全角字符，并去掉空分组",
   assert.equal(commandResults(groups, "没有这个数据").total, 0);
 });
 
+test("命令框空查询不读检索值，连续文字和号码查询仅规范化一次，重新打开丢弃旧索引", async () => {
+  const { createCommandSearch } = await import("../src/lib/command-results.mjs");
+  let reads = 0;
+  const item = {
+    id: "unique",
+    label: "QA",
+    get search() {
+      reads++;
+      return "ＭＡＩＬ +0 (000) 000-0999";
+    },
+  };
+  const search = createCommandSearch([{ heading: "测试", entries: [item] }]);
+  const blank = search("  ");
+  assert.equal(blank.total, 1);
+  assert.equal(reads, 0);
+  assert.equal(search("mail qa").total, 1);
+  assert.equal(search("0000999").sections[0].entries[0], item);
+  assert.equal(search("00988").total, 0);
+  assert.equal(search("ｍａｉｌ").total, 1);
+  assert.equal(reads, 1);
+  const next = createCommandSearch([{ heading: "测试", entries: [{ ...item, search: "new" }] }]);
+  assert.equal(next("0000999").total, 0);
+  assert.equal(next("new").total, 1);
+});
+
 test("同名结果保留独立身份，跨分组总渲染数量受限", async () => {
   const { commandResults } = await import("../src/lib/command-results.mjs");
   const groups = ["一", "二", "三"].map((heading, group) => ({

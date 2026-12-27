@@ -1,0 +1,92 @@
+.list-pagination,
+.list-pagination > div,
+.list-pagination label {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.list-pagination {
+  margin: 6px 0;
+  padding: 3px 6px;
+  border-radius: 10px;
+  background: var(--color-surface);
+  color: var(--color-muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  row-gap: 0;
+}
+.list-page-top {
+  min-width: 0;
+  scroll-margin-block: 20px;
+}
+.list-page-top:empty {
+  display: none;
+}
+.list-page-range {
+  margin: 0 auto;
+}
+.list-pagination > div {
+  gap: 2px;
+}
+.list-pagination > div button {
+  display: grid;
+  place-items: center;
+  border-radius: 8px;
+  width: 36px;
+  min-height: 36px;
+  padding: 0;
+  color: var(--color-link);
+}
+.list-pagination > div button[aria-disabled="true"] {
+  color: var(--color-subtle);
+  opacity: 0.6;
+  cursor: default;
+}
+.list-pagination > div button[aria-disabled="false"]:hover {
+  background: var(--active-bg);
+}
+.list-pagination > div button svg,
+.section-link.list-page-expand svg {
+  width: 16px;
+  height: 16px;
+}
+.list-pagination input {
+  width: 5ch;
+  padding-inline: 2px;
+  text-align: center;
+  font: inherit;
+  min-height: 32px;
+  color: var(--color-ink);
+  background: var(--color-card);
+  border: 1px solid var(--color-line);
+  border-radius: 7px;
+}
+.section-link.list-page-expand {
+  display: flex;
+  width: fit-content;
+  margin: 4px auto 0;
+  padding: 6px 10px;
+  min-height: 40px;
+  gap: 6px;
+  border-radius: 9px;
+  color: var(--color-link);
+}
+.section-link.list-page-expand:hover {
+  background: var(--active-bg);
+}
+@media (max-width: 767px) {
+  .list-pagination > div button,
+  .section-link.list-page-expand,
+  .list-pagination input {
+    min-height: 44px;
+  }
+  .list-pagination > div button {
+    width: 44px;
+  }
+  .list-pagination input {
+    font-size: 16px;
+    width: 4.5ch;
+  }
+}

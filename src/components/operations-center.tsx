@@ -1,178 +1,220 @@
-import { Activity, ChevronDown, ShieldCheck, Server, Globe } from "lucide-react";
+import {
+  Activity,
+  ArrowDownWideNarrow,
+  ArrowUpRight,
+  ChevronDown,
+  History,
+  ShieldCheck,
+  Server,
+  Globe,
+  RotateCcw,
+} from "lucide-react";
 import { useMemo, useState } from "react";
 import { useShallow } from "zustand/react/shallow";
 import { useAppStore } from "@/lib/store";
 import { t, intlLocale } from "@/lib/i18n";
 import { KIND_LABEL } from "@/lib/status";
-import { operationalStatus } from "@/lib/ops-health";
-import { openFromEvent } from "./asset-card";
+import {
+  defaultOpsFilter,
+  createOperationsFilter,
+  incidentTarget,
+  operationsIndex,
+  type OpsFilter,
+} from "@/lib/operations-index";
+import { openFromEvent } from "@/lib/open-asset";
 import { StatusBadge } from "./ui/status-badge";
 import { Input } from "./ui/input";
-import { calendarDay } from "../../electron/services/renewals.mjs";
+import { Button } from "./ui/button";
 import { countdown } from "@/lib/reminder-labels";
-import { daysUntil } from "../../electron/services/reminders.mjs";
 import { useLocalDay } from "@/lib/use-local-day";
+import "./insights.css";
 
-const priority = { offline: 0, warning: 1, pending: 2, paused: 3, online: 4 };
+const icons = { server: Server, domain: Globe, cert: ShieldCheck };
+const pageSize = 5;
+
 export function OperationsCenter() {
-  const { servers, domains, certs, activity, hydrated } = useAppStore(
-    useShallow((s) => ({
-      servers: s.servers,
-      domains: s.domains,
-      certs: s.certs,
-      activity: s.activity,
-      hydrated: s.hydrated,
-    })),
+  const assets = useAppStore(
+    useShallow(({ servers, domains, certs }) => ({ servers, domains, certs })),
   );
-  const [filter, select] = useState("all");
-  const [search, query] = useState("");
-  const [limit, show] = useState(5);
+  const activity = useAppStore((s) => s.activity);
+  const hydrated = useAppStore((s) => s.hydrated);
+  const [filter, setFilter] = useState(defaultOpsFilter);
+  const [log, setLog] = useState(false);
+  const [limit, show] = useState(pageSize);
   const today = useLocalDay();
-  const rows = useMemo(
-    () =>
-      [
-        ...servers.map((asset) => ({
-          asset,
-          kind: "server" as const,
-          name: asset.name,
-          Icon: Server,
-        })),
-        ...domains.map((asset) => ({
-          asset,
-          kind: "domain" as const,
-          name: asset.name,
-          Icon: Globe,
-        })),
-        ...certs.map((asset) => ({
-          asset,
-          kind: "cert" as const,
-          name: asset.cn,
-          Icon: ShieldCheck,
-        })),
-      ]
-        .map((x) => ({
-          ...x,
-          status: operationalStatus(x.asset),
-          date: calendarDay(x.asset.expiresAt),
-        }))
-        .sort(
-          (a, b) =>
-            priority[a.status] - priority[b.status] ||
-            (a.date || "9999").localeCompare(b.date || "9999") ||
-            a.name.localeCompare(b.name),
-        ),
-    [servers, domains, certs],
+  const index = useMemo(() => operationsIndex(assets, today), [assets, today]);
+  const selectRows = useMemo(() => createOperationsFilter(index), [index]);
+  const { rows, history, health, kinds } = useMemo(
+    () => selectRows(activity, filter),
+    [selectRows, activity, filter],
   );
-  const events = activity.filter((a) => a.incident);
-  const alerts = rows.filter((x) => x.status === "warning" || x.status === "offline");
-  const good = rows.filter((x) => x.status === "online").length;
+  const count = log ? history.length : rows.length;
   const groups = [
-    ["all", t("全部"), rows.length],
-    ["alerts", t("需处理"), alerts.length],
-    ["server", t("服务器"), servers.length],
-    ["domain", t("域名"), domains.length],
-    ["cert", t("证书"), certs.length],
-    ["history", t("异常记录"), events.length],
+    ["online", t("正常")],
+    ["alerts", t("需处理")],
+    ["unobserved", t("未采集或暂停")],
   ] as const;
-  const match = (text: string) => text.toLowerCase().includes(search.toLowerCase().trim());
-  const filtered = (filter === "alerts" ? alerts : rows).filter(
-    (x) => (filter === "all" || filter === "alerts" || x.kind === filter) && match(x.name),
-  );
-  const history = events.filter((item) => match(item.text));
-  const count = filter === "history" ? history.length : filtered.length;
+  const change = (patch: Partial<OpsFilter>) => {
+    setFilter((current) => ({ ...current, ...patch }));
+    show(pageSize);
+  };
+  const filtered =
+    filter.kind !== "all" || filter.health !== "all" || !!filter.search || filter.byExpiry;
   if (!hydrated) return null;
+
   return (
-    <section className="insight" aria-label={t("运维中心")}>
+    <section className="insight overview-operations" aria-label={t("运维中心")}>
       <div className="insight-head">
         <h2>
-          <Activity />
+          <Activity aria-hidden="true" />
           {t("运维中心")}
         </h2>
-        <span className="insight-caption">{t("共 {0} 项", rows.length)}</span>
+        <Button
+          variant="ghost"
+          size="sm"
+          aria-pressed={log}
+          onClick={() => {
+            setLog(!log);
+            change({ health: "all", byExpiry: false });
+          }}
+        >
+          <History aria-hidden="true" />
+          {log ? t("返回资产列表") : t("异常记录")}
+        </Button>
       </div>
-      <div className="ops-track" aria-hidden="true">
-        {[good, alerts.length, rows.length - good - alerts.length].map((n, i) => (
-          <i key={i} style={{ flexGrow: n }} />
-        ))}
-      </div>
-      <div className="ops-legend">
-        {[t("正常"), t("需处理"), t("未采集或暂停")].map((label, i) => (
-          <span key={label}>
-            {label} <b>{[good, alerts.length, rows.length - good - alerts.length][i]}</b>
-          </span>
-        ))}
-      </div>
+      {!log && (
+        <>
+          <div className="ops-track" aria-hidden="true">
+            {groups.map(([id]) => (
+              <i key={id} hidden={!health[id]} style={{ flexGrow: health[id] }} />
+            ))}
+          </div>
+          <div className="ops-legend" role="group" aria-label={t("按状态筛选")}>
+            {groups.map(([id, label]) => (
+              <button
+                key={id}
+                type="button"
+                aria-pressed={filter.health === id}
+                onClick={() => change({ health: filter.health === id ? "all" : id })}
+              >
+                {label} <b>{health[id]}</b>
+              </button>
+            ))}
+          </div>
+        </>
+      )}
       <div className="ops-filters" role="group" aria-label={t("运维筛选")}>
-        {groups.map(([key, label, n]) => (
+        {(["all", "server", "domain", "cert"] as const).map((id) => (
           <button
-            key={key}
-            aria-pressed={filter === key}
-            onClick={() => {
-              select(key);
-              show(5);
-            }}
+            key={id}
+            type="button"
+            aria-pressed={filter.kind === id}
+            onClick={() => change({ kind: id })}
           >
-            {label} {n}
+            {id === "all" ? t("全部") : t(KIND_LABEL[id])}
+            {!log && " " + kinds[id]}
           </button>
         ))}
       </div>
-      {(rows.length > 5 || events.length > 5 || search) && (
+      <div className="flex items-center gap-2">
         <Input
           type="search"
-          className="h-9"
+          className="h-9 min-w-0 flex-1"
           aria-label={t("搜索资产或记录")}
-          placeholder={t("搜索资产或记录")}
-          value={search}
-          onChange={(e) => {
-            query(e.target.value);
-            show(5);
-          }}
+          placeholder={log ? t("搜索异常记录") : t("搜索名称、标签或主机")}
+          value={filter.search}
+          onChange={(e) => change({ search: e.target.value })}
         />
+        {!log && (
+          <Button
+            variant={filter.byExpiry ? "secondary" : "ghost"}
+            size="sm"
+            aria-pressed={filter.byExpiry}
+            onClick={() => change({ byExpiry: !filter.byExpiry })}
+          >
+            <ArrowDownWideNarrow aria-hidden="true" />
+            {filter.byExpiry ? t("到期优先") : t("异常优先")}
+          </Button>
+        )}
+      </div>
+      {filtered && (
+        <div className="mt-2 flex items-center justify-between">
+          <span className="insight-caption" role="status">
+            {t("共 {0} 项", count)}
+          </span>
+          <Button size="sm" variant="ghost" onClick={() => change(defaultOpsFilter)}>
+            <RotateCcw aria-hidden="true" />
+            {t("重置筛选")}
+          </Button>
+        </div>
       )}
       <div className="insight-list">
-        {filter === "history"
-          ? history.slice(0, limit).map((item) => (
-              <div className="ops-event" key={item.id}>
-                <span>{item.text}</span>
-                <time dateTime={item.at}>{new Date(item.at).toLocaleString(intlLocale())}</time>
-              </div>
-            ))
-          : filtered.slice(0, limit).map(({ asset, name, kind, status, date, Icon }) => (
-              <button key={kind + asset.id} onClick={(e) => openFromEvent(e, kind, asset.id)}>
-                <Icon className="size-4 shrink-0 text-muted" />
-                <strong>
-                  {name}
-                  <small>
-                    {t(KIND_LABEL[kind])}
-                    {asset.probedAt
-                      ? " · " + new Date(asset.probedAt).toLocaleString(intlLocale())
-                      : ""}
-                    {asset.probeError && status !== "paused" ? " · " + t("采集失败") : ""}
-                  </small>
-                </strong>
-                {date && (
-                  <small title={date}>
-                    {countdown(daysUntil(date, new Date(today + "T12:00:00")))}
-                  </small>
-                )}
-                <StatusBadge
-                  status={status === "paused" || status === "pending" ? "online" : status}
-                  pending={status === "pending" || status === "paused"}
-                  pendingLabel={status === "paused" ? t("已暂停") : undefined}
-                />
-              </button>
-            ))}
+        {log
+          ? history.slice(0, limit).map((item) => {
+              const target = incidentTarget(index, item);
+              const description = (
+                <>
+                  <span>{item.text}</span>
+                  <time dateTime={item.at}>{new Date(item.at).toLocaleString(intlLocale())}</time>
+                </>
+              );
+              return target ? (
+                <button
+                  type="button"
+                  className="ops-event"
+                  key={item.id}
+                  title={t("打开资产 {0}", target.name)}
+                  onClick={(e) => openFromEvent(e, target.kind, target.id)}
+                >
+                  {description}
+                  <ArrowUpRight className="size-4 shrink-0 text-link" aria-hidden="true" />
+                  <span className="sr-only">{t("打开资产 {0}", target.name)}</span>
+                </button>
+              ) : (
+                <div className="ops-event" key={item.id}>
+                  {description}
+                </div>
+              );
+            })
+          : rows.slice(0, limit).map(({ id, name, kind, status, date, days, probedAt, failed }) => {
+              const Icon = icons[kind];
+              return (
+                <button type="button" key={kind + id} onClick={(e) => openFromEvent(e, kind, id)}>
+                  <span className="ops-kind">
+                    <Icon aria-hidden="true" />
+                  </span>
+                  <strong title={name}>
+                    {name}
+                    <small>
+                      {t(KIND_LABEL[kind])}
+                      {probedAt ? " · " + new Date(probedAt).toLocaleString(intlLocale()) : ""}
+                      {failed ? " · " + t("采集失败") : ""}
+                    </small>
+                  </strong>
+                  {days !== null && (
+                    <time className="ops-date" data-urgent={days <= 7} dateTime={date} title={date}>
+                      {countdown(days)}
+                    </time>
+                  )}
+                  <StatusBadge
+                    status={status === "paused" || status === "pending" ? "online" : status}
+                    pending={status === "pending" || status === "paused"}
+                    pendingLabel={status === "paused" ? t("已暂停") : undefined}
+                  />
+                </button>
+              );
+            })}
         {!count && (
           <p className="insight-caption">
-            {filter === "history"
+            {log
               ? t("暂无匹配的异常或恢复记录。")
-              : rows.length
+              : index.length
                 ? t("没有匹配的资产")
                 : t("添加服务器、域名或证书后，可在这里查看状态。")}
           </p>
         )}
-        {count > 5 && (
-          <button onClick={() => show(limit < count ? limit + 10 : 5)}>
+        {count > pageSize && (
+          <button type="button" onClick={() => show(limit < count ? limit + 10 : pageSize)}>
             {limit < count ? t("加载更多") : t("收起")}
             <ChevronDown className="size-4" />
           </button>

@@ -7,7 +7,6 @@ import { create } from "zustand";
 import type { JSONContent } from "@tiptap/react";
 import type { AssetRef } from "./operations";
 import { desktop } from "./desktop";
-import { markdownContent } from "./document-markdown.mjs";
 import { useAppStore } from "./store";
 
 export interface DocumentAsset {
@@ -65,6 +64,9 @@ const local: DocumentsBridge = {
     return JSON.parse(raw);
   },
   async save(doc) {
+    // 等待解析器期间文档可能被删除或改绑，读取现有记录必须在等待之后。
+    const parser =
+      typeof doc.markdown === "string" ? await import("./document-markdown.mjs") : null;
     const existing = localStorage.getItem("nanpad-doc:" + doc.id);
     if (doc.createOnly && existing) return JSON.parse(existing);
     if (doc.preserveBindings && !existing) throw Error("文档已删除，未保存修改。");
@@ -72,8 +74,8 @@ const local: DocumentsBridge = {
     const next = {
       ...content,
       ...(doc.preserveBindings && existing ? { bindings: JSON.parse(existing).bindings } : {}),
-      ...(typeof content.markdown === "string"
-        ? { content: markdownContent(content.markdown) }
+      ...(parser && typeof content.markdown === "string"
+        ? { content: parser.markdownContent(content.markdown) }
         : {}),
       updatedAt: new Date().toISOString(),
     };

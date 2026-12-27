@@ -1,41 +1,18 @@
+import { AssetChangePrompt } from "./asset-data-actions";
+import { exportAssetFile, useAssetImport } from "@/lib/asset-files";
+import { shortcut } from "@/lib/shortcut-labels";
 import { isWeb, webLogout } from "@/lib/web";
-import {
-  FileText,
-  Phone,
-  CreditCard,
-  Smartphone,
-  ChartNoAxesCombined,
-  Bot,
-  CalendarClock,
-  Cloud,
-  Globe,
-  House,
-  KeyRound,
-  Mail,
-  Server,
-  MessagesSquare,
-  Shield,
-  SquareTerminal,
-  Tags,
-  Radio,
-  Lock,
-  Unlock,
-  ChevronRight,
-  LayoutGrid,
-  X,
-  Plus,
-  Network,
-  type LucideIcon,
-} from "lucide-react";
+import { Lock, Unlock, ChevronRight, LayoutGrid, Plus, X } from "lucide-react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type HTMLAttributes } from "react";
-import { useShallow } from "zustand/react/shallow";
 import { isDesktop } from "@/lib/desktop";
 import { usePresence, useMotionPolicy } from "@/lib/motion";
 import { m } from "motion/react";
-import { useAppStore, snapshotOf } from "@/lib/store";
-import { attentionOf } from "@/lib/status";
-import type { AssetKind, ViewId } from "@/lib/types";
-import { cn, downloadJson } from "@/lib/utils";
+import { useAppStore } from "@/lib/store";
+import { useAttention } from "@/lib/use-attention";
+import { NAV, sidebarPages, type NavGroup } from "@/lib/navigation";
+import { SidebarDirectory } from "./sidebar-directory";
+import { pageIntent } from "./page-intent";
+import { cn } from "@/lib/utils";
 import { useVault } from "@/lib/vault-state";
 import { t } from "@/lib/i18n";
 import { useProfile } from "@/lib/profile";
@@ -48,76 +25,13 @@ import * as Tooltip from "@radix-ui/react-tooltip";
 import * as Dialog from "@radix-ui/react-dialog";
 import "./sidebar-navigation.css";
 import { SHORTCUTS_EVENT } from "./keyboard-shortcuts";
-
-export interface NavGroup {
-  id: string;
-  title: string;
-  items: {
-    id: ViewId;
-    label: string;
-    icon: LucideIcon;
-    badgeKey?: keyof ReturnType<typeof attentionOf>;
-    kind?: AssetKind;
-  }[];
-}
-
-// 完整功能目录与全局搜索共用一份导航定义。
-export const NAV_GROUPS: NavGroup[] = [
-  {
-    id: "workspace",
-    title: "工作台",
-    items: [
-      { id: "overview", label: "资产总览", icon: House, badgeKey: "total" },
-      { id: "relations", label: "资产关系图", icon: Network },
-      { id: "renewals", label: "费用与续费", icon: CalendarClock },
-      { id: "docs", label: "文档资产", icon: FileText },
-      { id: "agent", label: "AI 助手", icon: MessagesSquare },
-    ],
-  },
-  {
-    id: "infrastructure",
-    title: "基础设施",
-    items: [
-      { id: "servers", label: "服务器", icon: Server, badgeKey: "servers", kind: "server" },
-      { id: "nodes", label: "自建节点", icon: Radio },
-      { id: "domains", label: "域名", icon: Globe, badgeKey: "domains", kind: "domain" },
-      { id: "certs", label: "安全证书", icon: Shield, badgeKey: "certs", kind: "cert" },
-      { id: "services", label: "服务资产", icon: Cloud, badgeKey: "services", kind: "service" },
-    ],
-  },
-  {
-    id: "accounts",
-    title: "账号与订阅",
-    items: [
-      { id: "ai", label: "AI 订阅", icon: Bot, badgeKey: "ai", kind: "ai" },
-      { id: "usage", label: "用量记录", icon: ChartNoAxesCombined },
-      { id: "mail", label: "邮箱", icon: Mail, badgeKey: "mail", kind: "mail" },
-      { id: "phones", label: "号码管理", icon: Phone, badgeKey: "phones" },
-      { id: "cards", label: "U 卡与支付卡", icon: CreditCard },
-      { id: "esims", label: "eSIM 卡", icon: Smartphone },
-    ],
-  },
-  {
-    id: "security",
-    title: "安全与整理",
-    items: [
-      { id: "vault", label: "密钥库", icon: KeyRound, badgeKey: "vault", kind: "secret" },
-      { id: "tags", label: "标签", icon: Tags },
-    ],
-  },
-  {
-    id: "tools",
-    title: "工具",
-    items: [{ id: "terminal", label: "终端", icon: SquareTerminal }],
-  },
-];
-
-// 扁平导出给快捷键或其他模块使用
-export const NAV = NAV_GROUPS.flatMap((g) => g.items);
+import {
+  canRestoreWorkspaceFocus,
+  returnWorkspaceFocus,
+  trackWorkspaceDialog,
+} from "./workspace-focus";
 
 type NavItem = NavGroup["items"][number];
-const commonViews = ["overview", "renewals", "mail", "docs"];
-const commonItems = commonViews.map((id) => NAV.find((item) => item.id === id)!);
 
 export function Sidebar({
   className,
@@ -125,9 +39,20 @@ export function Sidebar({
   ...rest
 }: HTMLAttributes<HTMLElement> & { collapsible?: boolean }) {
   const preference = useSettings((s) => s.sidebarCollapsed);
+  const favorites = useSettings((s) => s.sidebarFavorites);
+  const commonItems = sidebarPages(favorites);
+  const addTrigger = useRef<HTMLButtonElement | null>(null);
+  const directoryTrigger = useRef<HTMLButtonElement | null>(null);
   const directorySource = collapsible ? "sidebar" : "drawer";
   const directoryOpen = useAppStore((s) => s.navigationDirectory === directorySource);
+  const pageSelected = useRef(false);
   const setNavigationDirectory = useAppStore((s) => s.setNavigationDirectory);
+  const openDirectory = (add: HTMLButtonElement | null = null) => {
+    // 退出动画尚未结束就重开时，Radix 可能复用同一个焦点区域。
+    pageSelected.current = false;
+    addTrigger.current = add;
+    setNavigationDirectory(directorySource);
+  };
   const collapsed = collapsible && preference;
   const [motionReady, setMotionReady] = useState(false);
   useEffect(() => {
@@ -143,13 +68,13 @@ export function Sidebar({
   }, []);
   const view = useAppStore((s) => (s.settingsPage ? undefined : s.view));
   const setView = useAppStore((s) => s.setView);
-  const counts = useAppStore(useShallow(attentionOf));
-  const currentItem = commonViews.some((id) => id === view)
+  const counts = useAttention();
+  const currentItem = commonItems.some((item) => item.id === view)
     ? undefined
     : NAV.find((item) => item.id === view);
 
   // 选中项背后的高亮块随选中项滑动，而不是每个按钮各自闪一下背景。
-  const navRef = useRef<HTMLElement>(null);
+  const navRef = useRef<HTMLDivElement>(null);
   const motionMode = useMotionPolicy();
   const [pill, setPill] = useState<{
     top: number;
@@ -182,6 +107,13 @@ export function Sidebar({
       fade();
     };
     update();
+    const active = nav.querySelector<HTMLElement>('.sidebar-nav-item[data-active="true"]');
+    if (active) {
+      if (active.offsetTop < nav.scrollTop) nav.scrollTop = active.offsetTop;
+      else if (active.offsetTop + active.offsetHeight > nav.scrollTop + nav.clientHeight)
+        nav.scrollTop = active.offsetTop + active.offsetHeight - nav.clientHeight;
+    }
+    fade();
     const observer = new ResizeObserver(update);
     observer.observe(nav);
     for (const item of nav.querySelectorAll(".sidebar-nav-item")) observer.observe(item);
@@ -190,7 +122,7 @@ export function Sidebar({
       observer.disconnect();
       nav.removeEventListener("scroll", fade);
     };
-  }, [view, collapsed]);
+  }, [view, collapsed, favorites]);
 
   return (
     <Tooltip.Provider delayDuration={250} skipDelayDuration={100}>
@@ -206,6 +138,11 @@ export function Sidebar({
           <span className="sidebar-item-label sidebar-brand-name">
             {t("知屿")} <span>Zhiyu</span>
           </span>
+          {!collapsible && (
+            <Dialog.Close className="chrome-action sidebar-drawer-close" aria-label={t("关闭菜单")}>
+              <X className="size-4" aria-hidden="true" />
+            </Dialog.Close>
+          )}
         </div>
 
         <div className="sidebar-create">
@@ -215,11 +152,14 @@ export function Sidebar({
                 type="button"
                 aria-label={t("新建资产")}
                 className="sidebar-create-button"
-                onClick={() => void createInCurrentView()}
+                onClick={() => {
+                  if (!collapsible) useAppStore.getState().setMobileNav(false);
+                  void createInCurrentView();
+                }}
               >
                 <Plus className="sidebar-item-icon size-[18px] shrink-0" strokeWidth={2} />
                 <span className="sidebar-item-label">{t("新建资产")}</span>
-                <kbd className="sidebar-item-counts sidebar-create-kbd">Ctrl N</kbd>
+                <kbd className="sidebar-item-counts sidebar-create-kbd">{shortcut("N")}</kbd>
               </button>
             </Tooltip.Trigger>
             {collapsed && (
@@ -233,40 +173,51 @@ export function Sidebar({
           </Tooltip.Root>
         </div>
 
+        <div className="sidebar-favorites-head">
+          <span className="sidebar-nav-caption">{t("常用入口")}</span>
+          <button
+            type="button"
+            aria-label={t("添加常用入口")}
+            title={t("添加常用入口")}
+            aria-haspopup="dialog"
+            onClick={(event) => openDirectory(event.currentTarget)}
+          >
+            <Plus className="size-4" aria-hidden="true" />
+          </button>
+        </div>
         <nav
-          ref={navRef}
           aria-label={t("主导航")}
-          className="sidebar-nav relative flex-1 overflow-y-auto px-3 pb-4"
+          className="sidebar-nav flex min-h-0 flex-1 flex-col px-3 pb-4"
         >
-          <m.span
-            aria-hidden="true"
-            className="sidebar-active-pill"
-            data-motion-engine="motion"
-            data-visible={Boolean(pill)}
-            initial={false}
-            animate={
-              pill
-                ? {
-                    x: pill.left,
-                    y: pill.top,
-                    width: pill.width,
-                    height: pill.height,
-                    opacity: 1,
-                  }
-                : { opacity: 0 }
-            }
-            transition={
-              motionMode === "full" && motionReady
-                ? { type: "spring", duration: 0.32, bounce: 0 }
-                : { duration: 0 }
-            }
-          />
-          <div className="sidebar-nav-list">
-            <span className="sidebar-nav-caption sidebar-item-label">{t("常用入口")}</span>
-            {commonItems.map((item) => (
+          <div ref={navRef} className="sidebar-nav-list relative min-h-0 overflow-y-auto">
+            <m.span
+              aria-hidden="true"
+              className="sidebar-active-pill"
+              data-motion-engine="motion"
+              data-visible={Boolean(pill)}
+              initial={false}
+              animate={
+                pill
+                  ? {
+                      x: pill.left,
+                      y: pill.top,
+                      width: pill.width,
+                      height: pill.height,
+                      opacity: 1,
+                    }
+                  : { opacity: 0 }
+              }
+              transition={
+                motionMode === "full" && motionReady
+                  ? { type: "spring", duration: 0.32, bounce: 0 }
+                  : { duration: 0 }
+              }
+            />
+            {commonItems.map((item, index) => (
               <SidebarPage
                 key={item.id}
                 item={item}
+                slot={isDesktop() && index < 9 ? index + 1 : undefined}
                 active={view === item.id}
                 attention={item.badgeKey ? counts[item.badgeKey] : 0}
                 compact={collapsed}
@@ -285,95 +236,86 @@ export function Sidebar({
                 />
               </div>
             )}
-            <div className="sidebar-directory-entry">
-              <Dialog.Root
-                open={directoryOpen}
-                onOpenChange={(open) => setNavigationDirectory(open ? directorySource : null)}
-              >
-                <Tooltip.Root>
-                  <Dialog.Trigger asChild>
-                    <Tooltip.Trigger asChild>
-                      <button
-                        type="button"
-                        aria-label={t("全部功能")}
-                        className="sidebar-nav-item sidebar-directory-trigger flex w-full items-center justify-between gap-2 text-left"
-                      >
-                        <span className="sidebar-item-content flex min-w-0 items-center gap-3">
-                          <LayoutGrid
-                            className="sidebar-item-icon size-[18px] shrink-0"
-                            strokeWidth={1.75}
-                            aria-hidden="true"
-                          />
-                          <span className="sidebar-item-label truncate">{t("全部功能")}</span>
-                        </span>
-                        <ChevronRight
-                          className="sidebar-directory-chevron size-4 shrink-0"
+          </div>
+          <div className="sidebar-directory-entry">
+            <Dialog.Root
+              open={directoryOpen}
+              onOpenChange={(open) => {
+                if (open) openDirectory();
+                else setNavigationDirectory(null);
+              }}
+            >
+              <Tooltip.Root>
+                <Dialog.Trigger asChild>
+                  <Tooltip.Trigger asChild>
+                    <button
+                      ref={directoryTrigger}
+                      type="button"
+                      aria-label={t("全部功能")}
+                      className="sidebar-nav-item sidebar-directory-trigger flex w-full items-center justify-between gap-2 text-left"
+                    >
+                      <span className="sidebar-item-content flex min-w-0 items-center gap-3">
+                        <LayoutGrid
+                          className="sidebar-item-icon size-[18px] shrink-0"
+                          strokeWidth={1.75}
                           aria-hidden="true"
                         />
-                      </button>
-                    </Tooltip.Trigger>
-                  </Dialog.Trigger>
-                  {collapsed && <SidebarTooltip label={t("全部功能")} />}
-                </Tooltip.Root>
-                <Dialog.Portal>
-                  <Dialog.Overlay className="sidebar-directory-overlay" />
-                  <Dialog.Content
-                    className="sidebar-directory"
-                    onCloseAutoFocus={(event) => {
-                      const { commandOpen, settingsOpen, mobileNav } = useAppStore.getState();
-                      if (commandOpen || settingsOpen || (!collapsible && !mobileNav))
-                        event.preventDefault();
+                        <span className="sidebar-item-label truncate">{t("全部功能")}</span>
+                      </span>
+                      <ChevronRight
+                        className="sidebar-directory-chevron size-4 shrink-0"
+                        aria-hidden="true"
+                      />
+                    </button>
+                  </Tooltip.Trigger>
+                </Dialog.Trigger>
+                {collapsed && <SidebarTooltip label={t("全部功能")} />}
+              </Tooltip.Root>
+              <Dialog.Portal>
+                <Dialog.Overlay className="sidebar-directory-overlay" />
+                <Dialog.Content
+                  className="sidebar-directory"
+                  onOpenAutoFocus={(event) => {
+                    trackWorkspaceDialog(
+                      event,
+                      directoryTrigger.current?.closest(".sidebar-drawer"),
+                    );
+                    const field = document.querySelector<HTMLInputElement>(
+                      ".sidebar-directory-search input",
+                    );
+                    if (field && window.matchMedia("(pointer: fine)").matches) {
+                      event.preventDefault();
+                      field.focus({ preventScroll: true });
+                    }
+                  }}
+                  onEscapeKeyDown={(event) => {
+                    if (event.isComposing || event.keyCode === 229 || event.repeat)
+                      event.preventDefault();
+                  }}
+                  onCloseAutoFocus={(event) => {
+                    if (!canRestoreWorkspaceFocus(event)) return;
+                    const { commandOpen, settingsOpen, mobileNav, navigationDirectory } =
+                      useAppStore.getState();
+                    if (navigationDirectory) return;
+                    const add = addTrigger.current;
+                    addTrigger.current = null;
+                    if (commandOpen || settingsOpen || (!collapsible && !mobileNav)) return;
+                    // 关闭回调已在卸载后运行，避免额外一帧把用户刚移走的焦点拉回正文。
+                    returnWorkspaceFocus(
+                      pageSelected.current ? null : (add ?? directoryTrigger.current),
+                    );
+                  }}
+                >
+                  <SidebarDirectory
+                    view={view}
+                    onSelect={(id) => {
+                      pageSelected.current = true;
+                      setView(id);
                     }}
-                  >
-                    <header className="sidebar-directory-head">
-                      <div>
-                        <Dialog.Title asChild>
-                          <h2>{t("全部功能")}</h2>
-                        </Dialog.Title>
-                        <Dialog.Description>{t("按分类浏览知屿的所有页面。")}</Dialog.Description>
-                      </div>
-                      <Dialog.Close className="sidebar-directory-close" aria-label={t("关闭")}>
-                        <X className="size-5" aria-hidden="true" />
-                      </Dialog.Close>
-                    </header>
-                    <div className="sidebar-directory-grid">
-                      {NAV_GROUPS.map((group) => (
-                        <section key={group.id} aria-label={t(group.title)}>
-                          <h3>{t(group.title)}</h3>
-                          {group.items.map(({ id, label, icon: Icon, badgeKey }) => {
-                            const attention = badgeKey ? counts[badgeKey] : 0;
-                            return (
-                              <button
-                                key={id}
-                                type="button"
-                                className="sidebar-directory-page"
-                                aria-current={view === id ? "page" : undefined}
-                                aria-description={
-                                  attention > 0 ? t("{0} 项待处理", attention) : undefined
-                                }
-                                onClick={() => setView(id)}
-                              >
-                                <Icon
-                                  className="size-4 shrink-0"
-                                  strokeWidth={1.75}
-                                  aria-hidden="true"
-                                />
-                                <span>{t(label)}</span>
-                                {attention > 0 && (
-                                  <span className="sidebar-badge-attention" aria-hidden="true">
-                                    {attention}
-                                  </span>
-                                )}
-                              </button>
-                            );
-                          })}
-                        </section>
-                      ))}
-                    </div>
-                  </Dialog.Content>
-                </Dialog.Portal>
-              </Dialog.Root>
-            </div>
+                  />
+                </Dialog.Content>
+              </Dialog.Portal>
+            </Dialog.Root>
           </div>
         </nav>
 
@@ -413,12 +355,14 @@ function SidebarTooltip({ label, attention = 0 }: { label: string; attention?: n
 
 function SidebarPage({
   item,
+  slot,
   active,
   attention,
   compact,
   onSelect,
 }: {
   item: NavItem;
+  slot?: number;
   active: boolean;
   attention: number;
   compact: boolean;
@@ -431,10 +375,13 @@ function SidebarPage({
         <button
           type="button"
           aria-label={t(label)}
+          aria-keyshortcuts={slot ? "Control+" + slot + " Meta+" + slot : undefined}
+          title={slot && !compact ? t(label) + " · " + shortcut(String(slot)) : undefined}
           aria-description={attention > 0 ? t("{0} 项待处理", attention) : undefined}
           aria-current={active ? "page" : undefined}
           data-active={active}
           className="sidebar-nav-item flex w-full items-center justify-between gap-2 text-left"
+          {...pageIntent(item.id)}
           onClick={onSelect}
         >
           <span className="sidebar-item-content flex min-w-0 items-center gap-3">
@@ -446,9 +393,19 @@ function SidebarPage({
             <span className="sidebar-item-label truncate">{t(label)}</span>
           </span>
           <SidebarAttention count={attention} />
+          {slot && (
+            <kbd className="sidebar-slot-key" aria-hidden="true">
+              {compact ? slot : shortcut(String(slot))}
+            </kbd>
+          )}
         </button>
       </Tooltip.Trigger>
-      {compact && <SidebarTooltip label={t(label)} attention={attention} />}
+      {compact && (
+        <SidebarTooltip
+          label={slot ? t(label) + " · " + shortcut(String(slot)) : t(label)}
+          attention={attention}
+        />
+      )}
     </Tooltip.Root>
   );
 }
@@ -480,6 +437,7 @@ function SidebarUtilities({ compact }: { compact: boolean }) {
           className="sidebar-nav-item flex w-full items-center gap-3 text-left disabled:opacity-50"
           onClick={async () => {
             setBusy(true);
+            if (useAppStore.getState().mobileNav) useAppStore.getState().setMobileNav(false);
             try {
               await action();
             } catch (error) {
@@ -506,9 +464,7 @@ function SidebarUtilities({ compact }: { compact: boolean }) {
 }
 
 function ProfileMenu({ compact = false }: { compact?: boolean }) {
-  const resetDemo = useAppStore((s) => s.resetDemo);
-  const log = useAppStore((s) => s.log);
-  const importSnapshot = useAppStore((s) => s.importSnapshot);
+  const importer = useAssetImport();
   const vaultUnlocked = useVault((s) => s.unlocked);
   const lockVault = useVault((s) => s.lock);
   const name = useProfile((s) => s.profile?.name) || "知屿用户";
@@ -524,7 +480,10 @@ function ProfileMenu({ compact = false }: { compact?: boolean }) {
       if (!root.current?.contains(e.target as Node)) setOpen(false);
     };
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setOpen(false);
+      if (e.key === "Escape" && !e.isComposing && e.keyCode !== 229) {
+        setOpen(false);
+        root.current?.querySelector<HTMLButtonElement>(".sidebar-profile-trigger")?.focus();
+      }
     };
     window.addEventListener("pointerdown", onDown);
     window.addEventListener("keydown", onKey);
@@ -534,14 +493,11 @@ function ProfileMenu({ compact = false }: { compact?: boolean }) {
     };
   }, [open]);
 
-  function item(label: string, onClick: () => void, tone?: "danger") {
+  function item(label: string, onClick: () => void) {
     return (
       <button
         type="button"
-        className={cn(
-          "sidebar-menu-item block w-full text-left",
-          tone === "danger" ? "text-crit font-medium" : "text-ink",
-        )}
+        className="sidebar-menu-item block w-full text-left text-ink"
         onClick={() => {
           setOpen(false);
           onClick();
@@ -616,39 +572,16 @@ function ProfileMenu({ compact = false }: { compact?: boolean }) {
             {t("工作区与备份")}
           </div>
           {item(t("个人资料"), () => useAppStore.getState().openSettingsPage("profile"))}
-          {item(t("导出 JSON 快照"), () => {
-            const s = useAppStore.getState();
-            downloadJson("zhiyu-assets.json", snapshotOf(s));
-            log(t("已导出资产快照"));
-          })}
-          {item(t("导入 JSON 快照"), () => {
-            const input = document.createElement("input");
-            input.type = "file";
-            input.accept = "application/json";
-            input.onchange = async () => {
-              const file = input.files?.[0];
-              if (!file) return;
-              try {
-                importSnapshot(JSON.parse(await file.text()));
-                log(t("已导入资产快照"));
-              } catch (error) {
-                toast.error(error instanceof Error ? error.message : String(error));
-              }
-            };
-            input.click();
-          })}
+          {item(t("数据与备份"), () => useAppStore.getState().openSettingsPage("data"))}
+          {item(t("导出 JSON 快照"), exportAssetFile)}
+          {item(t("导入 JSON 快照"), importer.choose)}
           {item(t("系统设置…"), () => useAppStore.getState().openSettingsPage())}
           {item(t("键盘快捷键"), () => window.dispatchEvent(new Event(SHORTCUTS_EVENT)))}
           {vaultUnlocked && item(t("立即锁定密钥库"), () => void lockVault())}
-          <div className="my-1 border-t border-line" />
           {isWeb() && item(t("退出登录"), () => void webLogout())}
-          {item(
-            isDesktop() || isWeb() ? t("清空全部数据") : t("重置演示数据"),
-            () => resetDemo(),
-            "danger",
-          )}
         </div>
       )}
+      {importer.pending && <AssetChangePrompt pending={importer.pending} close={importer.close} />}
     </div>
   );
 }

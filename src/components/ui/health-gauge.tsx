@@ -21,26 +21,23 @@ export function HealthGauge({ score, size = 136, className }: HealthGaugeProps) 
   const arcLength = (arcDegree / 360) * circumference;
   const strokeDashoffset = arcLength - (clampedScore / 100) * arcLength;
 
-  const { tone, label, glowColor, strokeColor } = useMemo(() => {
+  const { label, glowColor, strokeColor } = useMemo(() => {
     if (clampedScore >= 85) {
       return {
-        tone: "ok",
-        label: t("高安全度"),
+        label: "高安全度",
         glowColor: "rgba(0, 186, 124, 0.35)",
         strokeColor: "var(--color-ok)",
       };
     }
     if (clampedScore >= 65) {
       return {
-        tone: "warn",
-        label: t("需要排查"),
+        label: "需要排查",
         glowColor: "rgba(255, 173, 31, 0.35)",
         strokeColor: "var(--color-warn)",
       };
     }
     return {
-      tone: "crit",
-      label: t("高危预警"),
+      label: "高危预警",
       glowColor: "rgba(244, 33, 46, 0.35)",
       strokeColor: "var(--color-crit)",
     };
@@ -114,7 +111,7 @@ export function HealthGauge({ score, size = 136, className }: HealthGaugeProps) 
             className="size-1.5 rounded-full"
             style={{ backgroundColor: strokeColor, boxShadow: `0 0 6px ${glowColor}` }}
           />
-          <span className="text-[11px] font-medium text-muted">{label}</span>
+          <span className="text-[11px] font-medium text-muted">{t(label)}</span>
         </div>
       </div>
     </div>

@@ -1,6 +1,7 @@
 import { clsx, type ClassValue } from "clsx";
 import { extendTailwindMerge } from "tailwind-merge";
 import { t, intlLocale } from "./i18n.ts";
+import { calendarDay, daysUntilDay } from "../../electron/services/renewals.mjs";
 
 /**
  * tailwind-merge only knows stock Tailwind scales. Our `@theme` adds custom
@@ -53,18 +54,18 @@ export function formatUsd(n: number): string {
   }).format(n);
 }
 
-export function daysUntil(iso: string): number {
-  const t = new Date(iso).getTime();
-  return Math.ceil((t - Date.now()) / 86_400_000);
+export function daysUntil(iso: string, now = new Date()): number {
+  return daysUntilDay(calendarDay(iso), now);
 }
 
 export function formatDate(iso: string): string {
-  if (!Number.isFinite(new Date(iso).getTime())) return "-";
+  const day = calendarDay(iso);
+  if (!day) return "-";
   return new Intl.DateTimeFormat(intlLocale(), {
     year: "numeric",
     month: "2-digit",
     day: "2-digit",
-  }).format(new Date(iso));
+  }).format(new Date(day + "T12:00:00"));
 }
 
 export function relativeTime(iso: string): string {

@@ -1,5 +1,6 @@
 // 登录与首次设置：首次启动没有账号时，用服务器日志里的设置口令创建账号。
 const $ = (id) => document.getElementById(id);
+const destination = /^#[a-z]{1,20}$/.test(location.hash) ? "/" + location.hash.slice(1) : "/";
 let setup = false;
 
 function fail(message) {
@@ -20,7 +21,7 @@ async function post(path, body) {
 }
 
 const state = await fetch("/api/web/state", { credentials: "same-origin" }).then((r) => r.json());
-if (state.username) location.replace("/");
+if (state.username) location.replace(destination);
 setup = state.setup;
 // 明文 http 且不是本机访问时提醒：登录密码会被同一网络里的人看到。
 if (location.protocol === "http:" && !/^(localhost|127\.|\[?::1\]?$)/.test(location.hostname))
@@ -53,7 +54,7 @@ $("form").addEventListener("submit", async (event) => {
       password,
       code: $("code").value.trim(),
     });
-    location.replace("/");
+    location.replace(destination);
   } catch (error) {
     fail(error.message);
   } finally {

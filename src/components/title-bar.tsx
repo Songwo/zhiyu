@@ -1,3 +1,4 @@
+import { shortcut } from "@/lib/shortcut-labels";
 import { useEffect, useState } from "react";
 import {
   ArrowLeft,
@@ -12,14 +13,15 @@ import {
   PanelLeftOpen,
 } from "lucide-react";
 import { WindowControls } from "./window-controls";
-import { NAV } from "./sidebar";
+import { NAV } from "@/lib/navigation";
+import { PagePin } from "./page-pin";
 import { LogoMark } from "./logo";
 import { desktop } from "@/lib/desktop";
 import { goBack, goForward, useNavHistory } from "@/lib/nav-history";
 import { useAppStore } from "@/lib/store";
 import { useSettings } from "@/lib/settings";
 import { t } from "@/lib/i18n";
-import { assetEntries } from "@/lib/operations";
+import { assetName } from "@/lib/operations";
 
 export function TitleBar() {
   const bridge = desktop();
@@ -28,13 +30,9 @@ export function TitleBar() {
   const resolved = useSettings((s) => s.resolved);
   const setTheme = useSettings((s) => s.setTheme);
   const sidebarCollapsed = useSettings((s) => s.sidebarCollapsed);
+  const menuOpen = useAppStore((s) => s.mobileNav);
   const setSidebarCollapsed = useSettings((s) => s.setSidebarCollapsed);
-  const detail = useAppStore((s) =>
-    s.expanded
-      ? (assetEntries(s).find((x) => x.kind === s.expanded?.kind && x.id === s.expanded?.id)
-          ?.label ?? null)
-      : null,
-  );
+  const detail = useAppStore((s) => (s.expanded ? (assetName(s, s.expanded) ?? null) : null));
   const settingsPage = useAppStore((s) => s.settingsPage);
   const canBack = useNavHistory((s) => s.past.length > 0) || detail !== null || settingsPage;
   const canForward = useNavHistory((s) => s.future.length > 0);
@@ -83,6 +81,8 @@ export function TitleBar() {
           type="button"
           className="chrome-action mobile-menu-button shrink-0"
           aria-label={t("打开菜单")}
+          aria-haspopup="dialog"
+          aria-expanded={menuOpen}
           onClick={() => useAppStore.getState().setMobileNav(true)}
         >
           <Menu className="size-5" />
@@ -109,7 +109,7 @@ export function TitleBar() {
             <ArrowRight className="size-4" />
           </button>
         </div>
-        <LogoMark className="size-6 shrink-0 md:hidden" />
+        <LogoMark className="titlebar-compact-mark size-6 shrink-0 md:hidden" />
         <nav aria-label={t("当前位置")} className="titlebar-crumbs">
           <span className="titlebar-crumb-root">{t("知屿")}</span>
           <ChevronRight className="titlebar-crumb-sep" aria-hidden="true" />
@@ -132,6 +132,7 @@ export function TitleBar() {
               <span className="titlebar-crumb-current">{detail}</span>
             </>
           )}
+          {page && !settingsPage && detail === null && <PagePin page={page} />}
         </nav>
       </div>
       <div className="flex shrink-0 items-center gap-2">
@@ -140,11 +141,12 @@ export function TitleBar() {
           className="workspace-search"
           onClick={() => setCommandOpen(true)}
           aria-label={t("搜索资产、页面与操作")}
+          title={t("搜索资产、页面与操作") + " · " + shortcut("K")}
         >
           <Search className="size-4" />
           <span className="hidden lg:inline">{t("搜索资产、页面与操作")}</span>
           <span className="hidden sm:inline lg:hidden">{t("搜索")}</span>
-          <kbd className="hidden sm:inline text-xs">{platform === "darwin" ? "⌘ K" : "Ctrl K"}</kbd>
+          <kbd className="hidden sm:inline text-xs">{shortcut("K")}</kbd>
         </button>
         <button
           type="button"

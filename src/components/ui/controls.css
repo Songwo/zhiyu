@@ -53,19 +53,19 @@
   }
   .ui-input:focus {
     box-shadow:
-      0 0 0 1px color-mix(in oklab, var(--color-ink) 45%, transparent),
-      0 0 0 4px color-mix(in oklab, var(--color-ink) 8%, transparent);
+      0 0 0 1px color-mix(in oklab, var(--color-link) 82%, transparent),
+      0 0 0 4px color-mix(in oklab, var(--color-link) 10%, transparent);
   }
 
   .ui-button-solid {
-    color: var(--color-card);
-    background: var(--color-ink);
-    border-color: var(--color-ink);
+    color: var(--action-text);
+    background: var(--action-fill);
+    border-color: var(--action-fill);
   }
 
   .ui-button-solid:not(:disabled):not([aria-disabled="true"]):hover {
-    background: color-mix(in srgb, var(--color-ink) 84%, var(--color-card));
-    border-color: color-mix(in srgb, var(--color-ink) 84%, var(--color-card));
+    background: var(--action-hover);
+    border-color: var(--action-hover);
   }
 
   .ui-button-secondary {

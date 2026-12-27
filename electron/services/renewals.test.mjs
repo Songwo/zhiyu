@@ -354,3 +354,37 @@ test("缺少或损坏提醒设置的 VPS 按全局天数提醒，长于全局的
     );
   }
 });
+test("远期窗口直接定位月末和闰日，保留实际日期与推算标记", () => {
+  const snapshot = {
+    servers: [
+      {
+        id: "a",
+        name: "a",
+        expiresAt: "2000-01-31",
+        billing: { amount: 1, cycle: "month", currency: "USD" },
+      },
+      {
+        id: "b",
+        name: "b",
+        expiresAt: "2000-02-29",
+        billing: { amount: 2, cycle: "year", currency: "USD" },
+      },
+      { id: "c", name: "c", expiresAt: "2028-03-01" },
+    ],
+  };
+  const entries = renewalCalendar(snapshot, { from: "2028-02-29", to: "2028-03-31" });
+  assert.deepEqual(
+    entries.map(({ id, date, projected }) => [id, date, projected]),
+    [
+      ["a", "2028-02-29", true],
+      ["b", "2028-02-29", true],
+      ["c", "2028-03-01", false],
+      ["a", "2028-03-31", true],
+    ],
+  );
+  const next = renewalCalendar(snapshot, { from: "2028-03-02", to: "2029-02-28" });
+  assert.deepEqual(
+    next.filter(({ id }) => id === "b").map(({ date }) => date),
+    ["2029-02-28"],
+  );
+});

@@ -213,7 +213,10 @@ try {
     ? [process.env.WORKSPACE_LAYOUT_MODE]
     : ["desktop", "web"]) {
     if (mode === "web") {
-      web = await webResearchFixture({ built: true });
+      const renderer = process.env.WORKSPACE_LAYOUT_NEXT === "1"
+        ? await (await import("../selfhost/next-renderer.mjs")).createNextRenderer()
+        : undefined;
+      web = await webResearchFixture({ built: true, renderer });
       const r = await web.call("/api/web/store", {
         cookie: web.cookie,
         method: "PUT",

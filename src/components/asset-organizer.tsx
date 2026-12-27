@@ -1,9 +1,9 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { ListChecks, X, Tags, Link2 } from "lucide-react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { toast } from "sonner";
 import { useAppStore } from "@/lib/store";
-import { assetRows, filterAssetRows } from "@/lib/asset-view";
+import { useAssetListing } from "@/lib/use-asset-listing";
 import { refKey, updateAssetTags } from "@/lib/operations";
 import { useResourceInventory } from "@/lib/resource-inventory";
 import { commitResourceChanges, updateResourceRelation } from "@/lib/resource-relation-actions";
@@ -62,25 +62,29 @@ export function AssetOrganizer({
 }
 
 function OrganizerBody({ close, initial }: { close: () => void; initial: string[] }) {
-  const { resources } = useResourceInventory();
-  const state = useAppStore();
+  const { rows } = useAssetListing();
   const [selected, setSelected] = useState<string[]>(initial);
   const [mode, setMode] = useState<"tags" | "links">("tags");
+  const { resources } = useResourceInventory(mode === "links");
   const [tagMode, setTagMode] = useState<"add" | "remove">("add");
   const [tags, setTags] = useState("");
   const [target, setTarget] = useState("");
   const [busy, setBusy] = useState(false);
-  const entries = filterAssetRows(
-    assetRows(state),
-    state.view,
-    state.query,
-    state.filter === "attention",
-    state.tagFilter,
-  ).map((row) => ({ ...row, label: row.name }));
-  const refs = entries.filter((entry) => selected.includes(refKey(entry)));
-  const targets = resources
-    .map((row) => ({ ...row, label: row.name }))
-    .filter((entry) => !refs.some((ref) => refKey(ref) === refKey(entry)));
+  const entries = useMemo(() => rows.map((row) => ({ ...row, label: row.name })), [rows]);
+  const chosen = useMemo(() => new Set(selected), [selected]);
+  const refs = useMemo(
+    () => entries.filter((entry) => chosen.has(refKey(entry))),
+    [entries, chosen],
+  );
+  const targets = useMemo(
+    () =>
+      mode === "links"
+        ? resources
+            .filter((row) => !chosen.has(refKey(row)))
+            .map((row) => ({ ...row, label: row.name }))
+        : [],
+    [mode, resources, chosen],
+  );
   const valid =
     refs.length > 0 &&
     (mode === "tags"
@@ -117,7 +121,7 @@ function OrganizerBody({ close, initial }: { close: () => void; initial: string[
               }
             }
           }
-          state.log(t("已整理 {0} 项资产", refs.length));
+          useAppStore.getState().log(t("已整理 {0} 项资产", refs.length));
           toast.success(t("已整理 {0} 项资产", refs.length));
           close();
         } catch (error) {

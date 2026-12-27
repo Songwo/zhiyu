@@ -139,7 +139,13 @@ function GraphNode({ id, data, isConnectable }: NodeProps<AssetNode>) {
           <Icon className="size-4" />
           {t(resourceKindLabel(asset))}
         </span>
-        {asset.kind !== "document" && <StatusBadge status={asset.status} pending={asset.pending} />}
+        {asset.kind !== "document" && (
+          <StatusBadge
+            status={asset.status}
+            pending={asset.pending}
+            pendingLabel={asset.paused ? t("已暂停采集") : undefined}
+          />
+        )}
       </div>
       <button
         className="nodrag asset-name"

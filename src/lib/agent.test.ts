@@ -6,8 +6,8 @@ import { setLocale } from "./i18n.ts";
 
 const iso = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString();
 
-test("英文示例可识别密码、用量、支出和到期意图", () => {
-  setLocale("en");
+test("英文示例可识别密码、用量、支出和到期意图", async () => {
+  await setLocale("en");
   try {
     const password = ask("What is the password for my 163 mailbox", SNAPSHOT);
     assert.ok(password.needsVault);
@@ -25,7 +25,7 @@ test("英文示例可识别密码、用量、支出和到期意图", () => {
     assert.match(firstText(ask("How much does AI cost per month", SNAPSHOT).blocks), /20/);
     assert.ok(!/[\u4e00-\u9fff]/.test(firstText(ask("What needs attention", SNAPSHOT).blocks)));
   } finally {
-    setLocale("zh");
+    await setLocale("zh");
   }
 });
 

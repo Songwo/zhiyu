@@ -24,20 +24,31 @@ export function updateAssetTags(
   raw: string,
   mode: "add" | "remove",
 ): Snapshot {
-  const selected = new Set(refs.map(refKey));
+  const selected = new Map<AssetKind, Set<string>>();
+  for (const { kind, id } of refs) {
+    const ids = selected.get(kind) ?? new Set<string>();
+    ids.add(id);
+    selected.set(kind, ids);
+  }
   const tags = parseTags(raw);
-  const update = <T extends { id: string; tags: string[] }>(kind: AssetKind, items: T[]): T[] =>
-    items.map((item) =>
-      !selected.has(refKey({ kind, id: item.id }))
-        ? item
-        : {
-            ...item,
-            tags:
-              mode === "add"
-                ? [...new Set([...(item.tags ?? []), ...tags])]
-                : (item.tags ?? []).filter((tag) => !tags.includes(tag)),
-          },
-    );
+  const update = <T extends { id: string; tags: string[] }>(kind: AssetKind, items: T[]): T[] => {
+    const ids = selected.get(kind);
+    if (!ids) return items;
+    // 不复制未变的列表，避免批量改标签使所有类型的索引失效。
+    let changed: T[] | undefined;
+    items.forEach((item, index) => {
+      if (!ids.has(item.id)) return;
+      const previous = item.tags ?? [];
+      const next =
+        mode === "add"
+          ? [...new Set([...previous, ...tags])]
+          : previous.filter((tag) => !tags.includes(tag));
+      if (next.length === previous.length && next.every((tag, i) => tag === previous[i])) return;
+      changed ??= items.slice();
+      changed[index] = { ...item, tags: next };
+    });
+    return changed ?? items;
+  };
   return {
     ...snapshot,
     servers: update("server", snapshot.servers),
@@ -60,6 +71,27 @@ export function assetEntries(s: Snapshot): AssetEntry[] {
     ...s.certs.map((x) => ({ kind: "cert" as const, id: x.id, label: x.cn })),
     ...(s.services ?? []).map((x) => ({ kind: "service" as const, id: x.id, label: x.name })),
   ];
+}
+
+/** 单项详情、标题栏与确认框只询问对应类别，避免建立整份资产名录。 */
+export function assetName(s: Snapshot, { kind, id }: AssetRef) {
+  const match = (entry: { id: string }) => entry.id === id;
+  switch (kind) {
+    case "server":
+      return s.servers.find(match)?.name;
+    case "domain":
+      return s.domains.find(match)?.name;
+    case "mail":
+      return s.mailboxes.find(match)?.address;
+    case "ai":
+      return s.aiAssets.find(match)?.name;
+    case "secret":
+      return s.secrets.find(match)?.name;
+    case "cert":
+      return s.certs.find(match)?.cn;
+    case "service":
+      return s.services?.find(match)?.name;
+  }
 }
 
 export function refKey(ref: ResourceRef): string {

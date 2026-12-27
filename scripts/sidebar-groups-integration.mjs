@@ -11,6 +11,10 @@ const directory = await mkdtemp(join(tmpdir(), "zhiyu-sidebar-groups-"));
 let instance;
 try {
   await writeFile(
+    join(directory, "preferences.json"),
+    JSON.stringify({ notifications: false, backgroundUpdateDownload: false, closeToTray: false }),
+  );
+  await writeFile(
     join(directory, "assets.json"),
     JSON.stringify({ state: demoSnapshot(), version: 0 }),
   );
@@ -23,6 +27,9 @@ try {
     cwd: process.env.NANPAD_QA_APP_CWD ?? process.cwd(),
     ...(executablePath ? { executablePath } : {}),
     args: [
+      "--disable-backgrounding-occluded-windows",
+      "--disable-renderer-backgrounding",
+      "--disable-background-timer-throttling",
       ...(executablePath ? [] : [resolve("electron/main.mjs")]),
       `--user-data-dir=${directory}`,
     ],
@@ -34,7 +41,7 @@ try {
   await instance.evaluate(({ BrowserWindow }) => {
     const win = BrowserWindow.getAllWindows()[0];
     win.webContents.setBackgroundThrottling(false);
-    win.showInactive();
+    win.setSize(1440, 960);
   });
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
@@ -84,11 +91,211 @@ try {
   assert.equal(await catalog.locator(".sidebar-directory-page").count(), 19);
   assert.equal(await catalog.getByRole("region").count(), 5);
   await page.screenshot({ path: "screenshots/ui-layout-v1-directory.png" });
-  await page.keyboard.press("Escape");
-  await catalog.waitFor({ state: "detached" });
-  await page.waitForFunction(
-    () => document.activeElement?.getAttribute("aria-label") === "全部功能",
+  const findPage = catalog.getByRole("textbox", { name: "搜索功能" });
+  await findPage.fill("不存在的页面");
+  await catalog.getByText(/没有找到功能/).waitFor();
+  await page.keyboard.press("Enter");
+  await findPage.fill("账单");
+  assert.equal(await catalog.locator(".sidebar-directory-page").count(), 1);
+  await catalog.getByRole("button", { name: "费用与续费", exact: true }).waitFor();
+  for (const key of ["Enter", "Escape", "ArrowDown"]) {
+    await findPage.dispatchEvent("keydown", {
+      key,
+      isComposing: true,
+      bubbles: true,
+      cancelable: true,
+    });
+    assert.ok(await findPage.evaluate((el) => el === document.activeElement));
+  }
+  await page.keyboard.press("Control+2");
+  await catalog.waitFor();
+  await findPage.fill("FWQ");
+  await page.keyboard.press("ArrowDown");
+  assert.ok(
+    await catalog
+      .getByRole("button", { name: "服务器", exact: true })
+      .evaluate((el) => el === document.activeElement),
   );
+  await page.keyboard.press("ArrowUp");
+  assert.ok(await findPage.evaluate((el) => el === document.activeElement));
+  await page.screenshot({ path: "screenshots/ux-directory-search.png", animations: "disabled" });
+  await page.keyboard.press("Enter");
+  await ready("服务器");
+  const crumb = page.getByRole("navigation", { name: "当前位置" });
+  const pinPage = crumb.getByRole("button", { name: "添加「服务器」到常用入口" });
+  await pinPage.press("Enter");
+  const unpinPage = crumb.getByRole("button", { name: "从常用入口移除「服务器」" });
+  assert.equal(await unpinPage.getAttribute("aria-pressed"), "true");
+  await page.getByText(/已固定「服务器」.*Ctrl.*5/).waitFor();
+  assert.equal(await nav.locator(".sidebar-nav-list > button").count(), 5);
+  await unpinPage.press("Space");
+  await pinPage.waitFor();
+  assert.equal(await nav.locator(".sidebar-nav-list > button").count(), 4);
+  await page.keyboard.press("Control+1");
+  await ready("资产总览");
+  await page.keyboard.press("Control+k");
+  const command = page.locator(".workspace-command");
+  const commandInput = command.locator("[cmdk-input]");
+  await commandInput.fill("fwq");
+  const addResult = command.getByRole("button", { name: "添加「服务器」到常用入口" });
+  const removeResult = command.getByRole("button", { name: "从常用入口移除「服务器」" });
+  await addResult.waitFor();
+  await page.keyboard.press("Shift+Tab");
+  assert.ok(await addResult.evaluate((node) => document.activeElement === node));
+  await page.keyboard.press("Enter");
+  assert.equal(await removeResult.getAttribute("aria-pressed"), "true");
+  assert.match(await command.locator("[cmdk-item] .command-pin-shortcut").innerText(), /Ctrl\s*5/);
+  assert.equal(await commandInput.inputValue(), "fwq");
+  await page.screenshot({ path: "screenshots/ux-pin-keyboard.png", animations: "disabled" });
+  await page.keyboard.press("Escape");
+  await command.waitFor({ state: "detached" });
+  await ready("资产总览");
+  await button("服务器").waitFor();
+  await page.keyboard.press("Control+k");
+  await commandInput.fill("服务器");
+  await command.getByRole("option", { name: "添加服务器", exact: true }).hover();
+  await removeResult.click();
+  await addResult.waitFor();
+  assert.ok(await commandInput.evaluate((node) => document.activeElement === node));
+  await page.keyboard.press("Escape");
+  await command.waitFor({ state: "detached" });
+  await ready("资产总览");
+  assert.equal(await button("服务器").count(), 0);
+  for (let round = 0; round < 4; round++) {
+    await trigger.press("Enter");
+    assert.equal(await findPage.inputValue(), "");
+    await page.waitForFunction(
+      () => document.activeElement?.getAttribute("aria-label") === "搜索功能",
+    );
+    await page.keyboard.press("Escape");
+    await catalog.waitFor({ state: "detached" });
+    await page.waitForFunction(
+      () => document.activeElement?.getAttribute("aria-label") === "全部功能",
+    );
+  }
+  const add = sidebar.getByRole("button", { name: "添加常用入口" });
+  const favoriteNames = () =>
+    nav
+      .locator(".sidebar-nav-list > button")
+      .evaluateAll((nodes) => nodes.map((n) => n.getAttribute("aria-label")));
+  const original = ["资产总览", "费用与续费", "邮箱", "文档资产"];
+  const pin = (name) =>
+    catalog.getByRole("button", { name: "添加「" + name + "」到常用入口", exact: true });
+  const unpin = (name) =>
+    catalog.getByRole("button", { name: "从常用入口移除「" + name + "」", exact: true });
+  const ordering = page.getByRole("dialog", { name: "常用入口排序" });
+  await add.press("Enter");
+  await findPage.fill("fuwuqi");
+  await pin("服务器").click();
+  await unpin("服务器").waitFor();
+  await catalog.getByRole("button", { name: "清除搜索" }).press("Enter");
+  await pin("域名").press("Space");
+  assert.equal(await unpin("域名").getAttribute("aria-pressed"), "true");
+  await catalog.getByText("已固定 6 项").waitFor();
+  await catalog.getByRole("button", { name: "调整顺序" }).click();
+  const handle = (name) =>
+    ordering.getByRole("button", { name: "调整「" + name + "」的位置", exact: true });
+  const orderedNames = () => ordering.locator("li > span").allTextContents();
+  const domainGrip = handle("域名");
+  await domainGrip.press("Home");
+  await ordering.getByText("「域名」已移至第 1 位").waitFor();
+  assert.deepEqual(await orderedNames(), ["域名", ...original, "服务器"]);
+  await domainGrip.press("ArrowDown");
+  await domainGrip.press("End");
+  assert.deepEqual(await orderedNames(), [...original, "服务器", "域名"]);
+  const startDrag = async (from, to) => {
+    const source = await handle(from).boundingBox();
+    const target = await handle(to).boundingBox();
+    assert.ok(source && target);
+    await page.mouse.move(source.x + 16, source.y + 16);
+    await page.mouse.down();
+    await page.mouse.move(target.x + 16, target.y + 16, { steps: 8 });
+    await ordering.locator("li[data-lifted]").waitFor();
+  };
+  await startDrag("域名", "邮箱");
+  await page.keyboard.press("Escape");
+  await page.mouse.up();
+  await ordering.locator("li[data-lifted]").waitFor({ state: "detached" });
+  assert.ok(await ordering.isVisible());
+  assert.deepEqual(await orderedNames(), [...original, "服务器", "域名"]);
+  await startDrag("域名", "费用与续费");
+  await page.mouse.up();
+  await ordering.getByText("「域名」已移至第 2 位").waitFor();
+  assert.deepEqual(await orderedNames(), [
+    "资产总览",
+    "域名",
+    "费用与续费",
+    "邮箱",
+    "文档资产",
+    "服务器",
+  ]);
+  await domainGrip.press("End");
+  await ordering.getByRole("button", { name: "上移「域名」" }).press("Enter");
+  await page.screenshot({
+    path: "screenshots/sidebar-favorites-order.png",
+    animations: "disabled",
+  });
+  await ordering.getByRole("button", { name: "完成" }).click();
+  await page.waitForFunction(
+    () => document.activeElement?.getAttribute("aria-label") === "添加常用入口",
+  );
+  assert.deepEqual(await favoriteNames(), [...original, "域名", "服务器"]);
+  assert.equal(await button("资产总览").getAttribute("aria-current"), "page");
+  await page.reload();
+  await page.locator('[data-app-ready="true"]').waitFor();
+  assert.deepEqual(await favoriteNames(), [...original, "域名", "服务器"]);
+  const visibleKeys = nav.locator(".sidebar-slot-key:visible");
+  assert.equal(await visibleKeys.count(), 0);
+  const fullButton = await button("域名").boundingBox();
+  await page.keyboard.down("Control");
+  await visibleKeys.first().waitFor();
+  assert.deepEqual(
+    await visibleKeys.allTextContents(),
+    [1, 2, 3, 4, 5, 6].map((n) => "Ctrl " + n),
+  );
+  assert.deepEqual(await button("域名").boundingBox(), fullButton);
+  await page.screenshot({ path: "screenshots/ux-hold-ctrl.png", animations: "disabled" });
+  await page.keyboard.press("5");
+  await page.keyboard.up("Control");
+  assert.equal(await visibleKeys.count(), 0);
+  await ready("域名");
+  const filter = page.getByRole("textbox", { name: "筛选当前列表" });
+  await filter.focus();
+  await page.keyboard.down("Control");
+  await page.waitForTimeout(350);
+  assert.equal(await visibleKeys.count(), 0);
+  await page.keyboard.press("1");
+  await page.keyboard.up("Control");
+  await ready("域名");
+  await trigger.focus();
+  await page.keyboard.press("Control+6");
+  await ready("服务器");
+  await page.keyboard.press("Control+1");
+  await ready("资产总览");
+  await button("服务器").click();
+  await ready("服务器");
+  await page.screenshot({ path: "screenshots/sidebar-favorites.png", animations: "disabled" });
+  await trigger.click();
+  await unpin("服务器").click();
+  await page.keyboard.press("Escape");
+  assert.deepEqual(await favoriteNames(), [...original, "域名"]);
+  assert.equal(
+    await nav.locator(".sidebar-current").getByRole("button", { name: "服务器" }).count(),
+    1,
+  );
+  await button("资产总览").click();
+  assert.equal(await button("服务器").count(), 0);
+  await trigger.click();
+  await catalog.getByRole("button", { name: "调整顺序" }).click();
+  await ordering.getByRole("button", { name: "恢复默认" }).click();
+  await ordering.getByText("已固定 4 项").waitFor();
+  await ordering.getByRole("button", { name: "撤销恢复" }).click();
+  await ordering.getByText("已固定 5 项").waitFor();
+  await ordering.getByRole("button", { name: "恢复默认" }).click();
+  await ordering.getByRole("button", { name: "返回全部功能" }).click();
+  await catalog.waitFor();
+  await page.keyboard.press("Escape");
+  assert.deepEqual(await favoriteNames(), original);
   await (
     await openDesktopDirectory(page)
   )
@@ -107,7 +314,11 @@ try {
   await page.waitForFunction(
     () => document.activeElement?.getAttribute("aria-label") === "搜索资产与操作",
   );
-  await search.fill("域名");
+  await page.getByText("最近访问", { exact: true }).waitFor();
+  await page.screenshot({ path: "screenshots/ux-command.png", animations: "disabled" });
+  const scopes = page.getByRole("group", { name: "搜索范围" });
+  await scopes.getByRole("button", { name: "页面", exact: true }).press("Enter");
+  await search.fill("yuming");
   await page.getByRole("option", { name: "域名", exact: true }).click();
   await ready("域名");
   assert.equal(await button("域名").getAttribute("aria-current"), "page");
@@ -124,6 +335,18 @@ try {
   assert.equal(await button("服务器").count(), 0);
   await trigger.focus();
   await page.getByRole("tooltip").filter({ hasText: "全部功能" }).waitFor();
+  await page.keyboard.down("Control");
+  await visibleKeys.first().waitFor();
+  assert.deepEqual(await visibleKeys.allTextContents(), ["1", "2", "3", "4"]);
+  await page.keyboard.up("Control");
+  await visibleKeys.first().waitFor({ state: "hidden" });
+  await trigger.click();
+  await pin("服务器").click();
+  await page.keyboard.press("Escape");
+  await button("服务器").waitFor();
+  await trigger.click();
+  await unpin("服务器").click();
+  await page.keyboard.press("Escape");
   await (
     await openDesktopDirectory(page)
   )
@@ -139,7 +362,35 @@ try {
   await page.screenshot({ path: "screenshots/ui-layout-v1-dark.png" });
   await theme.click();
 
-  await page.setViewportSize({ width: 390, height: 844 });
+  // Windows 的窗口控制区会占据额外空间，预览渲染层无法覆盖这个边界。
+  for (const width of [320, 767, 768, 820, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    const layout = await page.locator(".app-titlebar").evaluate((bar) => {
+      const box = bar.getBoundingClientRect();
+      const controls = Array.from(
+        bar.querySelectorAll(
+          "button, .titlebar-compact-mark, .titlebar-crumb-current, .titlebar-crumb-root, .titlebar-crumb-sep",
+        ),
+      )
+        .map((item) => item.getBoundingClientRect())
+        .filter((rect) => rect.width > 0);
+      return {
+        overlap: controls.some(
+          (rect, i) =>
+            rect.left < box.left - 1 ||
+            rect.right > box.right + 1 ||
+            (i > 0 && controls[i - 1].right > rect.left + 1),
+        ),
+        clipped: Array.from(bar.querySelectorAll(".titlebar-crumb-current")).some(
+          (el) => el.clientWidth > 0 && el.clientWidth < 24,
+        ),
+        menus: Array.from(
+          bar.querySelectorAll(".mobile-menu-button, .desktop-sidebar-toggle"),
+        ).filter((el) => el.getClientRects().length > 0).length,
+      };
+    });
+    assert.deepEqual(layout, { overlap: false, clipped: false, menus: 1 }, "标题栏 " + width);
+  }
   await ready("资产总览");
   assert.equal(
     await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1),
@@ -150,18 +401,50 @@ try {
   const dialogBounds = await mobileCatalog.boundingBox();
   assert.ok(dialogBounds.x >= 0 && dialogBounds.x + dialogBounds.width <= 390);
   await page.screenshot({ path: "screenshots/ui-layout-v1-directory-mobile.png" });
+  await pin("eSIM 卡").click();
+  await unpin("eSIM 卡").waitFor();
+  assert.ok(await mobileCatalog.evaluate((el) => el.scrollWidth <= el.clientWidth + 1));
   await mobileCatalog.getByRole("button", { name: "eSIM 卡", exact: true }).click();
   await mobileCatalog.waitFor({ state: "detached" });
   await page.locator(".app-sidebar.anim-drawer").waitFor({ state: "detached" });
+  await page.setViewportSize({ width: 1024, height: 620 });
+  await button("eSIM 卡").waitFor();
+  assert.equal(await button("eSIM 卡").count(), 1);
+  await trigger.click();
+  for (const star of await catalog.locator(".sidebar-star").all()) {
+    if ((await star.getAttribute("aria-pressed")) === "false") await star.press("Space");
+  }
+  await catalog.getByText("已固定 19 项").waitFor();
+  await page.keyboard.press("Escape");
+  assert.equal((await favoriteNames()).length, 19);
+  const list = nav.locator(".sidebar-nav-list");
+  assert.ok(await list.evaluate((el) => el.scrollHeight > el.clientHeight));
+  await button("终端").scrollIntoViewIfNeeded();
+  assert.ok(await trigger.evaluate((el) => el.getBoundingClientRect().bottom <= innerHeight));
+  await trigger.click();
+  for (const star of await catalog.locator(".sidebar-star").all()) await star.press("Space");
+  await catalog.getByText("已固定 0 项").waitFor();
+  await page.keyboard.press("Escape");
+  assert.deepEqual(await favoriteNames(), []);
+  await page.reload();
+  await page.locator('[data-app-ready="true"]').waitFor();
+  assert.deepEqual(await favoriteNames(), []);
+  await trigger.click();
+  await pin("域名").click();
+  await page.keyboard.press("Escape");
+  assert.deepEqual(await favoriteNames(), ["域名"]);
   assert.deepEqual(errors, []);
   console.log(
     JSON.stringify({
       ok: true,
       checks: [
         "quick access",
+        "pin, reorder, reset, undo, reload and unpin active page",
+        "empty and full quick access",
         "overview priority",
         "complete directory",
         "keyboard focus restoration",
+        "aliases, pinyin, IME, scopes, recent pages and pinned keyboard slots",
         "search",
         "active page",
         "collapsed sidebar",
@@ -171,6 +454,13 @@ try {
       errors,
     }),
   );
+} catch (error) {
+  const page = instance?.windows()[0];
+  if (page)
+    await page
+      .screenshot({ path: "screenshots/sidebar-favorites-error.png", animations: "disabled" })
+      .catch(() => {});
+  throw error;
 } finally {
   if (instance) await instance.evaluate(({ app }) => app.exit(0)).catch(() => {});
   await instance?.close().catch(() => {});

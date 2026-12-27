@@ -1,5 +1,6 @@
 .activity-journal {
   min-width: 0;
+  container: journal / inline-size;
 }
 .activity-journal .panel-heading {
   flex-wrap: wrap;
@@ -17,12 +18,20 @@
   color: var(--color-muted);
 }
 .activity-chart-scroll {
+  /* 让横滚起点位于今天一侧，缩窄窗口时无需等 ResizeObserver 再校正位置。 */
+  direction: rtl;
   overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  scrollbar-width: thin;
   padding: 12px 16px;
 }
 .activity-chart {
+  /* 日期与焦点顺序仍从左至右，由早到晚。 */
+  direction: ltr;
+  min-width: min-content;
+  --day-size: 36px;
   display: grid;
-  grid-template-columns: repeat(14, minmax(28px, 1fr));
+  grid-template-columns: repeat(14, minmax(var(--day-size), 1fr));
   gap: 2px;
 }
 .activity-day {
@@ -39,8 +48,8 @@
 .activity-day:hover,
 .activity-day[aria-pressed="true"] {
   border-color: var(--color-line-strong);
-  background: var(--color-canvas);
-  color: var(--color-ink);
+  background: var(--active-bg);
+  color: var(--active-ink);
 }
 .activity-day:focus-visible {
   outline: 2px solid var(--color-ink);
@@ -60,19 +69,21 @@
 }
 .activity-day-fill {
   width: 70%;
+  max-width: 44px;
   height: var(--activity-height);
   min-height: 3px;
   border-radius: 3px 3px 1px 1px;
-  background: var(--color-muted);
+  background: color-mix(in srgb, var(--color-link) 76%, var(--color-card));
 }
 .activity-day[aria-pressed="true"] .activity-day-fill {
-  background: var(--color-ink);
+  background: var(--active-ink);
 }
 .activity-day-fill[data-empty="true"] {
   background: var(--color-line-strong);
 }
 .activity-day-date {
-  font-size: 10px;
+  font-size: 11px;
+  white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
 .activity-filters {
@@ -137,6 +148,28 @@
 }
 @media (pointer: coarse) {
   .activity-chart {
-    grid-template-columns: repeat(14, minmax(44px, 1fr));
+    --day-size: 44px;
+  }
+}
+@container journal (max-width: 680px) {
+  .activity-chart-scroll {
+    padding-inline: 8px;
+  }
+  .activity-chart {
+    grid-template-columns: repeat(7, minmax(var(--day-size), 1fr));
+    row-gap: 6px;
+  }
+  .activity-day {
+    gap: 3px;
+    padding-block: 3px;
+  }
+  .activity-day-track {
+    height: 38px;
+  }
+  .activity-day-fill {
+    max-width: 28px;
+  }
+  .activity-day-date {
+    font-size: 10.5px;
   }
 }

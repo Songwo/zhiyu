@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   normalizeLinks,
+  assetName,
   createCalendar,
   calendarItems,
   updateAssetTags,
@@ -17,6 +18,21 @@ const empty: Snapshot = {
   aiAssets: [],
   secrets: [],
 };
+test("标题栏按类型读取资产名称，不枚举无关分类", () => {
+  const info = {
+    ...empty,
+    domains: [{ id: "same", name: "same.test" }],
+    mailboxes: [{ id: "same", address: "same@example.test" }],
+    certs: [{ id: "same", cn: "*.example.test" }],
+    get servers() {
+      throw new Error("不需要读取服务器");
+    },
+  } as unknown as Snapshot;
+  assert.equal(assetName(info, { kind: "domain", id: "same" }), "same.test");
+  assert.equal(assetName(info, { kind: "mail", id: "same" }), "same@example.test");
+  assert.equal(assetName(info, { kind: "cert", id: "same" }), "*.example.test");
+  assert.equal(assetName(info, { kind: "service", id: "same" }), undefined);
+});
 test("批量标签只修改选中资产，保留其他字段与未选中记录，不污染原快照", () => {
   const snapshot = {
     ...empty,
@@ -30,7 +46,11 @@ test("批量标签只修改选中资产，保留其他字段与未选中记录�
   const added = updateAssetTags(snapshot, refs, "生产，项目 A;重点", "add");
   assert.deepEqual(added.servers[0].tags, ["生产", "项目 A", "重点"]);
   assert.equal(added.servers[0].host, "example.test");
-  assert.equal(added.domains[0], snapshot.domains[0]);
+  assert.equal(added.domains, snapshot.domains);
+  assert.notEqual(added.servers, snapshot.servers);
+  assert.equal(added.certs, snapshot.certs);
+  assert.equal(updateAssetTags(added, refs, "生产", "add").servers, added.servers);
+  assert.equal(updateAssetTags(added, refs, "未知", "remove").servers, added.servers);
   assert.deepEqual(snapshot.servers[0].tags, ["生产"]);
   assert.deepEqual(updateAssetTags(added, refs, "生产;重点", "remove").servers[0].tags, ["项目 A"]);
 });

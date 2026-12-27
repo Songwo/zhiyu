@@ -1,0 +1,139 @@
+.asset-column-controls,
+.asset-column-scroll {
+  display: flex;
+  gap: 3px;
+  align-items: center;
+}
+.asset-column-scroll {
+  border-inline-end: 1px solid var(--color-line-strong);
+  padding-inline-end: 5px;
+}
+.asset-column-scroll :is(button[aria-disabled="true"]) {
+  opacity: 0.45;
+  cursor: default;
+}
+@media (pointer: coarse), (max-width: 680px) {
+  .asset-column-scroll button {
+    width: 44px;
+    height: 44px;
+  }
+}
+.workspace-summary .asset-column-trigger {
+  color: var(--color-muted);
+  padding-inline: 9px;
+}
+.workspace-summary .asset-column-trigger:is(:hover, [aria-expanded="true"]) {
+  color: var(--active-ink);
+  background: var(--active-bg);
+}
+.column-count {
+  font-variant-numeric: tabular-nums;
+  padding: 1px 6px;
+  border-radius: 6px;
+  font-size: 11px;
+  background: var(--color-selected);
+  color: var(--active-ink);
+}
+.asset-column-menu {
+  z-index: 100;
+  width: min(276px, calc(100vw - 20px));
+  max-height: min(var(--radix-popover-content-available-height), calc(100dvh - 24px));
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  border-radius: 15px;
+  padding: 8px;
+  box-shadow: var(--shadow-float);
+  background: var(--color-card);
+  color: var(--color-ink);
+}
+.asset-column-title,
+.asset-column-options label {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 36px;
+  padding-inline: 9px;
+  border-radius: 8px;
+  font-size: 13px;
+}
+.asset-column-title {
+  justify-content: space-between;
+  padding-inline-end: 0;
+  font-weight: 600;
+}
+.column-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 4px 2px 8px;
+}
+.column-presets button {
+  flex: 1;
+}
+.asset-column-options label {
+  cursor: pointer;
+}
+.asset-column-options label:is(:hover, :focus-within) {
+  background: var(--color-surface);
+}
+.asset-column-options input {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--active-ink);
+  cursor: pointer;
+}
+.asset-column-options svg {
+  margin-inline-start: auto;
+  width: 14px;
+  height: 14px;
+}
+.asset-column-menu p {
+  margin-top: 5px;
+  border-top: 1px solid var(--color-line);
+  padding: 9px 8px 4px;
+  font-size: 12px;
+  color: var(--color-muted);
+}
+@media (pointer: coarse), (max-width: 680px) {
+  .asset-column-options label,
+  .asset-column-menu button,
+  .workspace-summary .asset-column-trigger {
+    min-height: 44px;
+  }
+}
+
+.asset-table-scroll .asset-table th {
+  background: var(--color-card);
+  color: var(--color-muted);
+}
+@container workspace (min-width: 681px) {
+  .asset-workspace .asset-table-scroll {
+    max-height: clamp(320px, 62dvh, 1024px);
+    scroll-padding-block-start: 48px;
+    scrollbar-width: thin;
+  }
+  .asset-table-scroll .asset-table thead th {
+    position: sticky;
+    inset-block-start: -6px;
+    z-index: 2;
+  }
+  .asset-table-scroll .asset-table thead th:is(:first-child, :nth-child(2), :last-child) {
+    z-index: 3;
+  }
+}
+@container workspace (max-width: 680px) {
+  .asset-table-scroll .asset-table {
+    --asset-name-width: 168px;
+  }
+  /* 在窄屏上保留选择框，释放右侧空间给名称和状态，所有行操作仍可横滑访问。 */
+  .asset-table-scroll .asset-table :is(th, td):last-child {
+    position: static;
+  }
+  .asset-table-scroll .asset-table :is(th, td):nth-child(2) {
+    position: static;
+  }
+  .asset-table-scroll .asset-table th button {
+    min-height: 44px;
+  }
+}

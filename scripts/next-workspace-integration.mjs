@@ -1,0 +1,223 @@
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { mkdtemp, mkdir, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { chromium } from "playwright";
+import { createWebServer } from "../selfhost/server.mjs";
+import { createNextRenderer } from "../selfhost/next-renderer.mjs";
+import { EMPTY_SNAPSHOT, SEED_SERVERS, SEED_DOMAINS, SEED_CERTS } from "../src/lib/seed.ts";
+
+const root = await mkdtemp(join(tmpdir(), "zhiyu-next-"));
+const renderer = await createNextRenderer();
+const web = await createWebServer({
+  root,
+  renderer,
+  schedulePush: false,
+  log: { log() {}, error: console.error },
+  fetchImpl: async () => {
+    throw new Error("Network disabled for QA");
+  },
+});
+await new Promise((resolve) => web.server.listen(0, "127.0.0.1", resolve));
+const base = "http://127.0.0.1:" + web.server.address().port;
+let browser;
+const errors = [];
+try {
+  assert.equal((await fetch(base + "/domains", { redirect: "manual" })).status, 302);
+  browser = await chromium.launch({ channel: process.env.ZHIYU_QA_CHANNEL || undefined });
+  const context = await browser.newContext({
+    locale: "zh-CN",
+    reducedMotion: "reduce",
+    viewport: { width: 1440, height: 960 },
+    baseURL: base,
+  });
+  const headers = { "x-zhiyu": "1" };
+  const password = randomUUID();
+  const setup = await context.request.post("/api/web/setup", {
+    headers,
+    data: { token: web.setupToken, username: "qa", password },
+  });
+  assert.equal(setup.status(), 200);
+  const snapshot = {
+    ...EMPTY_SNAPSHOT,
+    activity: [
+      {
+        id: "alert-domain",
+        at: new Date().toISOString(),
+        kind: "domain",
+        incident: "warning",
+        incidentAssetId: SEED_DOMAINS[0].id,
+        text: "「old.example.test」状态变为注意",
+      },
+      {
+        id: "alert-legacy",
+        at: new Date().toISOString(),
+        kind: "domain",
+        incident: "offline",
+        text: "「legacy.example.test」出现告警",
+      },
+    ],
+    servers: SEED_SERVERS.map((s, index) => ({
+      ...s,
+      demo: true,
+      host: "server-" + index + ".example.test",
+      nodes: [],
+      sshConfigured: false,
+      collect: index !== 1,
+      status: index === 0 ? "offline" : "online",
+      notes: "",
+      docs: "",
+    })),
+    domains: SEED_DOMAINS.map((d, i) => ({
+      ...d,
+      name:
+        ["ocean.example.test", "docs.example.test", "api.example.test"][i] ??
+        "site-" + i + ".example.test",
+      status: i === 0 ? "warning" : "online",
+      demo: true,
+    })),
+    certs: SEED_CERTS.map((c, i) => ({ ...c, cn: "cert-" + i + ".example.test", demo: true })),
+  };
+  const saved = await context.request.put("/api/web/store", {
+    headers,
+    data: { revision: null, data: { version: 0, state: snapshot } },
+  });
+  assert.equal(saved.status(), 200);
+  await context.route("**/*", (route) =>
+    new URL(route.request().url()).origin === base ? route.continue() : route.abort(),
+  );
+  const page = await context.newPage();
+  page.setDefaultTimeout(10000);
+  page.on("pageerror", (e) => errors.push(e.message));
+  page.on("console", (msg) => {
+    if (msg.type() === "error") errors.push(msg.text().slice(0, 350));
+  });
+  page.on("response", (r) => {
+    if (r.status() >= 400) errors.push([r.url(), r.status()]);
+  });
+  const visit = async (path) => {
+    const response = await page.goto(path, { waitUntil: "domcontentloaded" });
+    assert.match(response.headers()["content-security-policy"], /script-src 'self' 'nonce-/);
+    await page.locator("[data-app-ready=true]").waitFor();
+    await page.locator('[data-workspace-view="' + (path.slice(1) || "overview") + '"]').waitFor();
+  };
+  try {
+    await context.clearCookies();
+    await page.goto("/domains?skip=discarded", { waitUntil: "domcontentloaded" });
+    await page.waitForURL(base + "/login#domains");
+    await page.locator("#username").fill("qa");
+    await page.locator("#password").fill(password);
+    await page.locator("#submit").click();
+    await page.waitForURL(base + "/domains");
+    await page.locator('[data-workspace-view="domains"]').waitFor();
+    await visit("/");
+    await page.getByText("ocean.example.test", { exact: false }).first().waitFor();
+    await page.evaluate(() => document.fonts.ready);
+    await mkdir("screenshots", { recursive: true });
+    await page.screenshot({ path: "screenshots/next-overview.png" });
+    await page.locator(".web-nav").getByRole("button", { name: /^域名/ }).click();
+    await page.waitForURL(base + "/domains");
+    await page.goBack();
+    await page.locator('[data-workspace-view="overview"]').waitFor();
+    await page.goForward();
+    await page.locator('[data-workspace-view="domains"]').waitFor();
+    await visit("/domains");
+    await visit("/");
+    const ops = page.getByRole("region", { name: "运维中心" });
+    await ops.getByRole("button", { name: /^需处理/ }).click();
+    await ops.getByRole("button", { name: /^域名/ }).click();
+    await ops.getByRole("searchbox").fill("OCEAN");
+    assert.equal(await ops.locator(".insight-list button").count(), 1);
+    await ops.getByText("ocean.example.test", { exact: false }).first().waitFor();
+    await ops.getByRole("button", { name: "重置筛选" }).click();
+    await ops.getByRole("button", { name: "异常优先" }).click();
+    await ops.getByRole("button", { name: "到期优先" }).waitFor();
+    await ops.getByRole("button", { name: "异常记录" }).click();
+    await ops
+      .locator("div.ops-event")
+      .getByText(/legacy.example.test/)
+      .waitFor();
+    await ops.getByRole("button", { name: /打开资产 ocean\.example\.test/ }).click();
+    const detail = page.locator('[data-workspace-view="detail"]');
+    await detail.getByText("ocean.example.test", { exact: false }).first().waitFor();
+    await page.getByRole("button", { name: "返回列表", exact: true }).click();
+    await ops.waitFor();
+    await visit("/");
+    const customize = page.getByRole("button", { name: "自定义总览" });
+    const forecast = page.getByRole("region", { name: "续费预测" });
+    await customize.click();
+    await page.getByRole("checkbox", { name: "续费预测" }).uncheck();
+    await page.getByRole("button", { name: "保存", exact: true }).click();
+    await forecast.waitFor({ state: "detached" });
+    await visit("/");
+    await customize.click();
+    const toggle = page.getByRole("checkbox", { name: "续费预测" });
+    await toggle.waitFor();
+    await page.waitForFunction(() => !document.querySelector(".dashboard-options input")?.disabled);
+    assert.equal(await toggle.isChecked(), false);
+    await page.getByRole("button", { name: "恢复默认" }).click();
+    await page.getByRole("button", { name: "保存", exact: true }).click();
+    await forecast.waitFor();
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.waitForTimeout(300);
+    await page.screenshot({ path: "screenshots/next-mobile.png" });
+    assert.ok(
+      await page.evaluate(() =>
+        [...document.querySelectorAll("body,.workspace-scroll,.web-dashboard")].every(
+          (e) => e.scrollWidth <= e.clientWidth + 1,
+        ),
+      ),
+    );
+    await customize.click();
+    await page.locator(".dashboard-options").waitFor();
+    await page.keyboard.press("Escape");
+    await page.locator(".dashboard-options").waitFor({ state: "detached" });
+    assert.ok(await customize.evaluate((button) => document.activeElement === button));
+    await page.emulateMedia({ colorScheme: "dark" });
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.locator(".agenda-costs").waitFor();
+    await page
+      .getByRole("button", { name: /^7 天内/ })
+      .first()
+      .click();
+    await page.screenshot({ path: "screenshots/next-dark.png" });
+    // Simulate two editors with the same starting revision and different choices.
+    const second = await context.newPage();
+    second.setDefaultTimeout(10000);
+    second.on("pageerror", (e) => errors.push(e.message));
+    await second.goto("/", { waitUntil: "domcontentloaded" });
+    await second.getByRole("button", { name: "自定义总览" }).click();
+    await second.getByRole("checkbox", { name: "运维中心" }).uncheck();
+    await customize.click();
+    await toggle.uncheck();
+    await page.getByRole("button", { name: "保存", exact: true }).click();
+    await forecast.waitFor({ state: "detached" });
+    const conflict = second.waitForResponse(
+      (r) => r.request().method() === "PUT" && r.url() === base + "/api/web/dashboard",
+    );
+    await second.getByRole("button", { name: "保存", exact: true }).click();
+    assert.equal((await conflict).status(), 409);
+    await second.getByRole("checkbox", { name: "续费预测", checked: false }).waitFor();
+    assert.equal(await second.getByRole("checkbox", { name: "续费预测" }).isChecked(), false);
+    assert.equal(await second.getByRole("checkbox", { name: "运维中心" }).isChecked(), true);
+    await second.getByRole("button", { name: "恢复默认" }).click();
+    await second.getByRole("button", { name: "保存", exact: true }).click();
+    await second.locator(".dashboard-options").waitFor({ state: "detached" });
+    assert.deepEqual((await (await context.request.get("/api/web/dashboard")).json()).hidden, []);
+    await second.close();
+    assert.deepEqual(errors, []);
+    console.log("Next workspace integration passed");
+  } catch (error) {
+    console.error(errors, (await page.locator("body").innerText()).slice(0, 550));
+    throw error;
+  }
+} catch (error) {
+  process.exitCode = 1;
+  throw error;
+} finally {
+  await browser?.close();
+  web.server.closeAllConnections();
+  await new Promise((resolve) => web.server.close(resolve));
+  await rm(root, { recursive: true, force: true });
+}

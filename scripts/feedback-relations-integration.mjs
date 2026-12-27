@@ -142,6 +142,8 @@ async function navigate(page, label, mobile = false) {
 }
 
 async function waitReady(page) {
+  // 固定合成账期的参考日，让 11 月和 12 月初的样本始终落在 30 日窗口内。
+  await page.clock.setFixedTime(new Date(2026, 10, 15, 12));
   await page.goto(url.href);
   await page.locator("[data-app-ready=true]").waitFor();
   await page.waitForFunction(
@@ -259,7 +261,7 @@ async function runMain(browser, errors, results) {
   assert.match(spendText, /人民币/);
   assert.match(spendText, /美元/);
   assert.match(spendText, /30 天内到期/);
-  assert.match(spendText, /未填写费用/);
+  assert.match(spendText, /2 项周期费 · [1-9]\d* 项未填费用/);
   assert.match(spendText, /一次性/);
   const spendBox = await spend.boundingBox();
   assert(spendBox && spendBox.height < 280, `费用顶部仍过高：${spendBox?.height}`);
@@ -536,6 +538,11 @@ async function runMobile(browser) {
     reducedMotion: "reduce",
     locale: "zh-CN",
   });
+  await context.route("**/*", (route) =>
+    new URL(route.request().url()).origin === url.origin
+      ? route.continue()
+      : route.fulfill({ status: 204, body: "" }),
+  );
   await seed(context, "dark", "renewals");
   const page = await context.newPage();
   await waitReady(page);

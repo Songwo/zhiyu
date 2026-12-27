@@ -1,0 +1,210 @@
+.settings-content-body {
+  container: settings-pane / inline-size;
+}
+@container settings-pane (max-width: 310px) {
+  .settings-option-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: stretch;
+    gap: 8px;
+    overflow-wrap: anywhere;
+  }
+  .settings-option-row > :last-child,
+  .settings-option-row > :last-child > button {
+    min-width: 0;
+    width: 100%;
+    max-width: 100%;
+  }
+  .settings-option-row button,
+  [data-appearance="zoom"] button {
+    max-width: 100%;
+    white-space: normal;
+    height: auto;
+    min-height: 40px;
+  }
+}
+.theme-choices {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  container-type: inline-size;
+}
+.theme-choices .theme-option {
+  min-width: 0;
+  align-items: stretch;
+  padding: 6px;
+  gap: 0;
+  background: var(--color-card);
+  color: var(--color-muted);
+}
+.theme-choices .theme-option:hover {
+  box-shadow: inset 0 0 0 1px var(--color-link);
+}
+.theme-choices .theme-option-on,
+.theme-choices .theme-option-on:hover {
+  box-shadow: inset 0 0 0 2px var(--color-link);
+  color: var(--color-link);
+}
+.theme-preview {
+  display: grid;
+  height: clamp(48px, 13cqi, 108px);
+  border-radius: 8px;
+  overflow: hidden;
+}
+.theme-sample {
+  --sample-bg: #f5f7fb;
+  --sample-card: #fff;
+  --sample-line: #d3ddeb;
+  --sample-text: #354865;
+  --sample-action: #3365dc;
+  background: #e4ebf6;
+  grid-area: 1 / 1;
+  display: grid;
+  place-items: end center;
+  min-height: 0;
+  padding: 4% 5% 0;
+}
+.theme-sample[data-tone="dark"] {
+  --sample-bg: #0d1420;
+  --sample-card: #172233;
+  --sample-line: #354865;
+  --sample-text: #e8effb;
+  --sample-action: #80a8ff;
+  background: #26364f;
+}
+.theme-sample + .theme-sample {
+  clip-path: inset(0 0 0 50%);
+}
+.theme-sample > svg {
+  width: 100%;
+  min-height: 0;
+  max-height: 100%;
+  max-width: 265px;
+}
+.theme-caption {
+  padding: 10px 6px 5px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.theme-caption svg {
+  flex: none;
+}
+@container (max-width: 456px) {
+  .theme-choices .theme-caption {
+    padding-inline: 1px;
+    font-size: 12px;
+    gap: 2px;
+    text-align: start;
+    overflow-wrap: anywhere;
+  }
+  .theme-caption > svg:first-child {
+    display: none;
+  }
+}
+@container (max-width: 285px) {
+  .theme-choices .theme-option {
+    grid-column: 1 / -1;
+    flex-direction: row;
+    align-items: center;
+    gap: 6px;
+  }
+  .theme-preview {
+    width: 80px;
+    height: 34px;
+  }
+  .theme-choices .theme-caption {
+    flex: 1;
+    padding: 4px;
+  }
+}
+
+.settings-dialog > .settings-nav,
+.settings-page-panel > .settings-nav {
+  width: 192px;
+  background: color-mix(in srgb, var(--color-surface) 48%, var(--color-card));
+  scroll-padding-top: 54px;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.settings-nav .settings-search {
+  position: sticky;
+  z-index: 1;
+  top: -8px;
+  padding-block: 9px;
+  display: flex;
+  align-items: center;
+  background: color-mix(in srgb, var(--color-surface) 48%, var(--color-card));
+}
+.settings-search input {
+  width: 100%;
+  min-width: 0;
+  height: 38px;
+  font-size: 13px;
+  padding: 0 30px;
+  border-radius: 10px;
+  background: var(--color-card);
+  box-shadow: inset 0 0 0 1px var(--color-line-strong);
+  color: var(--color-ink);
+}
+.settings-search svg {
+  width: 15px;
+  height: 15px;
+  color: var(--color-muted);
+}
+.settings-search > svg {
+  position: absolute;
+  inset-inline-start: 9px;
+  pointer-events: none;
+}
+.settings-search button {
+  position: absolute;
+  inset-inline-end: 1px;
+  width: 32px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+}
+.settings-search button:hover svg {
+  color: var(--color-ink);
+}
+.settings-nav .settings-tab {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 10px;
+  border-radius: 10px;
+  min-height: 40px;
+  overflow-wrap: anywhere;
+  transition:
+    color var(--dur-fast),
+    background-color var(--dur-fast);
+}
+.settings-tab > svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+.settings-nav .settings-tab-on {
+  background: var(--active-bg);
+  color: var(--active-ink);
+}
+@media (min-width: 640px) and (max-width: 840px) {
+  .settings-dialog > .settings-nav,
+  .settings-page-panel > .settings-nav {
+    width: 168px;
+  }
+}
+@media (max-width: 639px) {
+  .settings-dialog > .settings-nav,
+  .settings-page-panel > .settings-nav {
+    width: 100%;
+  }
+  .settings-page {
+    padding-inline: 10px;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .settings-page-head {
+    padding-inline: 4px;
+  }
+}

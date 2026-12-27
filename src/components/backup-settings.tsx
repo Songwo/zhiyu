@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Archive, FolderOpen, Loader2, RotateCcw, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
 import {
@@ -9,7 +9,15 @@ import {
   type RestoreOutcome,
 } from "@/lib/backup";
 import { desktop } from "@/lib/desktop";
-import { isWeb, webDownloadBackup, webRestoreBackup } from "@/lib/web";
+import {
+  isWeb,
+  webDownloadBackup,
+  webPreviewBackup,
+  webRestoreBackup,
+  type WebRestorePreview,
+} from "@/lib/web";
+import { useDocuments } from "@/lib/documents";
+import { flushAssetPersistence } from "@/lib/store";
 import { intlLocale, t } from "@/lib/i18n";
 import { useVault } from "@/lib/vault-state";
 import { backupAutomation } from "@/lib/backup-automation";
@@ -18,6 +26,13 @@ import { Button } from "./ui/button";
 import { Field, Input, Select } from "./ui/input";
 
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
+
+/** 手动操作前先等界面防抖队列写完，保存失败时保留草稿并中止。 */
+async function flushBackupChanges() {
+  const { status, flush } = useDocuments.getState();
+  for (const [id, state] of Object.entries(status)) if (state !== "saved") await flush(id);
+  await flushAssetPersistence();
+}
 const when = (value: string | number) =>
   new Date(value).toLocaleString(intlLocale(), { dateStyle: "medium", timeStyle: "short" });
 
@@ -95,6 +110,7 @@ function CreateBackup({ secureAvailable }: { secureAvailable: boolean }) {
     }
     setBusy(true);
     try {
+      await flushBackupChanges();
       const result = await api.create({ password, includeSecure });
       if (!result) return;
       setPassword("");
@@ -215,59 +231,145 @@ function CreateBackup({ secureAvailable }: { secureAvailable: boolean }) {
   );
 }
 
-function PreviewCard({ preview }: { preview: BackupPreview }) {
+function extraCounts(summary: BackupPreview["summary"], current?: BackupPreview["summary"]) {
+  return (
+    [
+      [t("备忘提醒"), current?.reminders ?? 0, summary.reminders],
+      [t("资源关联"), current?.links ?? 0, summary.links],
+      [t("续费记录"), current?.renewals ?? 0, summary.renewals],
+    ] as const
+  ).filter(([, before, after]) => before || after);
+}
+
+function PreviewCounts({
+  current,
+  backup,
+}: {
+  current: BackupPreview["summary"];
+  backup: BackupPreview["summary"];
+}) {
+  const rows = [
+    [t("资产"), current.assetTotal, backup.assetTotal],
+    [t("文档"), current.documents, backup.documents],
+    ...extraCounts(backup, current),
+    [t("密钥库凭据"), current.vaultRecords, backup.vaultRecords],
+  ] as const;
+  return (
+    <table
+      aria-label={t("恢复前后对比")}
+      className="w-full table-fixed text-right text-meta tabular-nums"
+    >
+      <thead className="text-muted">
+        <tr>
+          <th scope="col" className="w-2/5 text-left font-normal">
+            {t("恢复前后对比")}
+          </th>
+          <th scope="col" className="font-normal">
+            {t("当前资料")}
+          </th>
+          <th scope="col" className="font-normal">
+            {t("备份内容")}
+          </th>
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map(([label, before, after]) => (
+          <tr key={label} className="border-b border-line">
+            <th scope="row" className="py-1.5 text-left font-normal">
+              {label}
+            </th>
+            <td>{before ?? t("无密钥库")}</td>
+            <td className={`font-medium ${(after ?? 0) < (before ?? 0) ? "text-warn" : ""}`}>
+              {after ?? t("无密钥库")}
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
+function PreviewCard({
+  preview,
+  current,
+}: {
+  preview: BackupPreview;
+  current?: WebRestorePreview["current"];
+}) {
   const kinds = Object.entries(preview.summary.assets).filter(([, count]) => count > 0);
   return (
-    <dl className="divide-y divide-line rounded-md border border-line px-3 text-meta">
-      <div className="flex justify-between gap-3 py-2">
-        <dt className="text-muted">{t("创建时间")}</dt>
-        <dd>{when(preview.createdAt)}</dd>
-      </div>
-      <div className="flex justify-between gap-3 py-2">
-        <dt className="text-muted">{t("知屿版本")}</dt>
-        <dd>
-          {preview.appVersion || "—"}
-          {preview.kind === "auto" ? ` · ${t("自动备份")}` : ""}
-        </dd>
-      </div>
-      <div className="flex justify-between gap-3 py-2">
-        <dt className="text-muted">{t("资产")}</dt>
-        <dd className="text-right">
-          {t("{0} 项", preview.summary.assetTotal)}
-          {kinds.length > 0 && (
-            <span className="block text-2xs text-subtle">
-              {kinds
-                .map(([kind, count]) => `${t(ASSET_KIND_LABELS[kind] ?? kind)} ${count}`)
-                .join(" · ")}
-            </span>
-          )}
-        </dd>
-      </div>
-      <div className="flex justify-between gap-3 py-2">
-        <dt className="text-muted">{t("文档")}</dt>
-        <dd>{t("{0} 篇", preview.summary.documents)}</dd>
-      </div>
-      <div className="flex justify-between gap-3 py-2">
-        <dt className="text-muted">{t("密钥库凭据")}</dt>
-        <dd>
-          {preview.summary.vaultRecords === null
-            ? t("无密钥库")
-            : t("{0} 条", preview.summary.vaultRecords)}
-        </dd>
-      </div>
-      <div className="flex justify-between gap-3 py-2">
-        <dt className="text-muted">{t("系统保护的凭据")}</dt>
-        <dd className="text-right">
-          {preview.secure.included && preview.secure.count > 0
-            ? preview.secure.files.map((file) => t(SECURE_FILE_LABELS[file] ?? file)).join("、")
-            : t("未包含，恢复后需重新输入")}
-        </dd>
-      </div>
-      <div className="flex justify-between gap-3 py-2">
-        <dt className="text-muted">{t("文件")}</dt>
-        <dd>{t("{0} 个，共 {1}", preview.fileCount, formatBytes(preview.totalBytes))}</dd>
-      </div>
-    </dl>
+    <>
+      {current ? (
+        <PreviewCounts current={current} backup={preview.summary} />
+      ) : current === null ? (
+        <p role="alert" className="text-meta text-warn">
+          {t("无法统计服务器当前资料，请先核对原文件。")}
+        </p>
+      ) : null}
+      <dl className="divide-y divide-line rounded-md border border-line px-3 text-meta [overflow-wrap:anywhere]">
+        <div className="flex justify-between gap-3 py-2">
+          <dt className="text-muted">{t("创建时间")}</dt>
+          <dd>{when(preview.createdAt)}</dd>
+        </div>
+        <div className="flex justify-between gap-3 py-2">
+          <dt className="text-muted">{t("知屿版本")}</dt>
+          <dd className="text-right">
+            {preview.platform === "web" ? t("自托管网页版") : t("桌面版")} ·{" "}
+            {preview.appVersion || "—"}
+            {preview.kind === "auto" ? ` · ${t("自动备份")}` : ""}
+          </dd>
+        </div>
+        {(!current || kinds.length > 0) && (
+          <div className="flex justify-between gap-3 py-2">
+            <dt className="shrink-0 text-muted">{current ? t("备份中的资产") : t("资产")}</dt>
+            <dd className="text-right">
+              {!current && t("{0} 项", preview.summary.assetTotal)}
+              {kinds.length > 0 && (
+                <span className="block text-2xs text-subtle">
+                  {kinds
+                    .map(([kind, count]) => `${t(ASSET_KIND_LABELS[kind] ?? kind)} ${count}`)
+                    .join(" · ")}
+                </span>
+              )}
+            </dd>
+          </div>
+        )}
+        {!current && (
+          <>
+            <div className="flex justify-between gap-3 py-2">
+              <dt className="text-muted">{t("文档")}</dt>
+              <dd>{t("{0} 篇", preview.summary.documents)}</dd>
+            </div>
+            {extraCounts(preview.summary).map(([label, , count]) => (
+              <div key={label} className="flex justify-between gap-3 py-2">
+                <dt className="text-muted">{label}</dt>
+                <dd>{t("{0} 条", count)}</dd>
+              </div>
+            ))}
+            <div className="flex justify-between gap-3 py-2">
+              <dt className="text-muted">{t("密钥库凭据")}</dt>
+              <dd>
+                {preview.summary.vaultRecords === null
+                  ? t("无密钥库")
+                  : t("{0} 条", preview.summary.vaultRecords)}
+              </dd>
+            </div>
+          </>
+        )}
+        <div className="flex justify-between gap-3 py-2">
+          <dt className="text-muted">{t("系统保护的凭据")}</dt>
+          <dd className="text-right">
+            {preview.secure.included && preview.secure.count > 0
+              ? preview.secure.files.map((file) => t(SECURE_FILE_LABELS[file] ?? file)).join("、")
+              : t("未包含，恢复后需重新输入")}
+          </dd>
+        </div>
+        <div className="flex justify-between gap-3 py-2">
+          <dt className="text-muted">{t("文件")}</dt>
+          <dd>{t("{0} 个，共 {1}", preview.fileCount, formatBytes(preview.totalBytes))}</dd>
+        </div>
+      </dl>
+    </>
   );
 }
 
@@ -319,6 +421,7 @@ function RestoreBackup({ lastRestore }: { lastRestore: RestoreOutcome | null }) 
     setBusy(true);
     setError(null);
     try {
+      await flushBackupChanges();
       const result = await api.restore(picked.ticket, password);
       if (result.secureSkipped)
         toast.warning(t("本机安全加密不可用，系统保护的凭据未恢复，请重启后重新输入。"));
@@ -649,11 +752,65 @@ function AutoBackup({ reload = 0, onChanged }: { reload?: number; onChanged?: ()
 /** 网页版：下载与桌面版同格式的加密备份；或用桌面版备份替换服务器上的资料。 */
 function WebBackup() {
   const [password, setPassword] = useState("");
-  const [busy, setBusy] = useState<"backup" | "restore" | null>(null);
+  const [busy, setBusy] = useState<"backup" | "preview" | "restore" | null>(null);
   const [file, setFile] = useState<File | null>(null);
   const [restorePassword, setRestorePassword] = useState("");
+  const [review, setReview] = useState<WebRestorePreview | null>(null);
   const [confirmed, setConfirmed] = useState(false);
+  const [downloadError, setDownloadError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const fileInput = useRef<HTMLInputElement>(null);
+  const comparison = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (review) comparison.current?.focus();
+  }, [review]);
+
+  function invalidate() {
+    setReview(null);
+    setConfirmed(false);
+    setError(null);
+  }
+
+  function cancel() {
+    invalidate();
+    setFile(null);
+    setRestorePassword("");
+    if (fileInput.current) {
+      fileInput.current.value = "";
+      fileInput.current.focus();
+    }
+  }
+
+  async function inspect(event: FormEvent) {
+    event.preventDefault();
+    if (busy || !file || !restorePassword || review) return;
+    invalidate();
+    setBusy("preview");
+    try {
+      await flushBackupChanges();
+      setReview(await webPreviewBackup(file, restorePassword));
+    } catch (err) {
+      setError(t(message(err)));
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function restore() {
+    if (busy || !file || !confirmed || !review) return;
+    setBusy("restore");
+    try {
+      await flushBackupChanges();
+      await webRestoreBackup(file, restorePassword, review.ticket);
+      setRestorePassword("");
+      toast.success(t("已恢复备份，正在重新载入"));
+      setTimeout(() => location.reload(), 600);
+    } catch (err) {
+      invalidate();
+      setError(t(message(err)));
+      setBusy(null);
+    }
+  }
   return (
     <>
       <Block
@@ -666,14 +823,16 @@ function WebBackup() {
           className="flex flex-wrap items-end gap-3"
           onSubmit={(event) => {
             event.preventDefault();
-            setError(null);
+            if (busy) return;
+            setDownloadError(null);
             setBusy("backup");
-            webDownloadBackup(password)
+            flushBackupChanges()
+              .then(() => webDownloadBackup(password))
               .then(() => {
                 setPassword("");
                 toast.success(t("已下载加密备份"));
               })
-              .catch((err) => setError(message(err)))
+              .catch((err) => setDownloadError(t(message(err))))
               .finally(() => setBusy(null));
           }}
         >
@@ -682,6 +841,7 @@ function WebBackup() {
               type="password"
               aria-label={t("备份密码")}
               value={password}
+              disabled={busy !== null}
               autoComplete="new-password"
               minLength={10}
               maxLength={256}
@@ -702,6 +862,11 @@ function WebBackup() {
             {t("下载加密备份")}
           </Button>
         </form>
+        {downloadError && (
+          <p role="alert" className="mt-2 text-meta text-crit">
+            {downloadError}
+          </p>
+        )}
       </Block>
       <Block
         title={t("从备份恢复")}
@@ -709,66 +874,121 @@ function WebBackup() {
           "选择桌面版或网页版导出的 .zhiyu-backup 文件，服务器上的资产、文档和密钥库会整体替换成备份里的内容。",
         )}
       >
-        <form
-          className="space-y-3"
-          onSubmit={(event) => {
-            event.preventDefault();
-            if (!file) return;
-            setError(null);
-            setBusy("restore");
-            webRestoreBackup(file, restorePassword)
-              .then(() => {
-                toast.success(t("已恢复备份，正在重新载入"));
-                setTimeout(() => location.reload(), 600);
-              })
-              .catch((err) => setError(message(err)))
-              .finally(() => setBusy(null));
-          }}
-        >
-          <input
-            type="file"
-            accept=".zhiyu-backup"
-            aria-label={t("备份文件")}
-            onChange={(e) => setFile(e.target.files?.[0] ?? null)}
-            className="block text-meta"
-          />
+        <form className="space-y-3" onSubmit={inspect}>
+          <div className="flex flex-wrap items-center gap-2 text-meta">
+            <label
+              aria-disabled={busy !== null}
+              className="ui-button ui-button-outline relative inline-flex min-h-9 items-center gap-2 rounded-sm px-3 font-medium focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ink"
+            >
+              <FolderOpen className="size-4" />
+              {t("选择备份文件…")}
+              <input
+                ref={fileInput}
+                type="file"
+                accept=".zhiyu-backup"
+                aria-label={t("备份文件")}
+                disabled={busy !== null}
+                onChange={(e) => {
+                  invalidate();
+                  setFile(e.target.files?.[0] ?? null);
+                  setRestorePassword("");
+                }}
+                className="sr-only"
+              />
+            </label>
+            {file && <bdi className="min-w-0 [overflow-wrap:anywhere]">{file.name}</bdi>}
+          </div>
           <Field label={t("备份密码")}>
             <Input
               type="password"
               aria-label={t("恢复用的备份密码")}
               value={restorePassword}
               autoComplete="off"
-              onChange={(e) => setRestorePassword(e.target.value)}
+              disabled={busy !== null}
+              maxLength={256}
+              onChange={(e) => {
+                invalidate();
+                setRestorePassword(e.target.value);
+              }}
             />
           </Field>
-          <label className="flex items-center gap-2 text-meta">
-            <input
-              type="checkbox"
-              checked={confirmed}
-              onChange={(e) => setConfirmed(e.target.checked)}
-            />
-            {t("我知道这会替换服务器上的全部资料（原资料留在服务器的 restore-snapshots 目录）")}
-          </label>
-          <Button
-            type="submit"
-            variant="danger"
-            size="sm"
-            disabled={busy !== null || !file || !restorePassword || !confirmed}
-          >
-            {busy === "restore" ? (
-              <Loader2 className="size-3.5 animate-spin" />
-            ) : (
-              <RotateCcw className="size-3.5" />
-            )}
-            {t("恢复这个备份")}
-          </Button>
+          {error && (
+            <p role="alert" className="text-meta text-crit">
+              {error}
+            </p>
+          )}
+          {!review ? (
+            <Button
+              type="submit"
+              variant="outline"
+              size="sm"
+              disabled={busy !== null || !file || !restorePassword}
+            >
+              {busy === "preview" && <Loader2 className="size-3.5 animate-spin" />}
+              {t("读取备份")}
+            </Button>
+          ) : (
+            <div
+              ref={comparison}
+              tabIndex={-1}
+              role="group"
+              aria-label={t("恢复前后对比")}
+              className="space-y-3 outline-none"
+            >
+              <PreviewCard current={review.current} preview={review.preview} />
+              {review.current &&
+                review.current.vaultRecords !== null &&
+                review.preview.summary.vaultRecords === null && (
+                  <p role="alert" className="text-meta text-warn">
+                    {t("备份没有密钥库。恢复后当前密钥库只保留在服务器快照中。")}
+                  </p>
+                )}
+              <p className="text-meta leading-relaxed text-muted">
+                {t(
+                  "预览有效期为 10 分钟。恢复后使用备份时的主密码解锁密钥库，网页登录账号保持不变。",
+                )}
+              </p>
+              <label className="flex items-start gap-2 text-meta">
+                <input
+                  type="checkbox"
+                  className="mt-0.5 size-4 shrink-0 accent-ink"
+                  disabled={busy !== null}
+                  checked={confirmed}
+                  onChange={(e) => setConfirmed(e.target.checked)}
+                />
+                {t("我确认替换服务器工作区。原资料将移到 restore-snapshots 目录。")}
+              </label>
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  type="button"
+                  variant="danger"
+                  size="sm"
+                  className="max-sm:min-h-11"
+                  disabled={busy !== null || !confirmed}
+                  onClick={() => void restore()}
+                >
+                  {busy === "restore" ? (
+                    <Loader2 className="size-3.5 animate-spin" />
+                  ) : (
+                    <RotateCcw className="size-3.5" />
+                  )}
+                  {t("恢复这个备份")}
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="max-sm:min-h-11"
+                  disabled={busy !== null}
+                  onClick={cancel}
+                >
+                  {t("取消")}
+                </Button>
+              </div>
+            </div>
+          )}
         </form>
       </Block>
-      {error && (
-        <p role="alert" className="text-meta text-crit">
-          {error}
-        </p>
-      )}
     </>
   );
 }

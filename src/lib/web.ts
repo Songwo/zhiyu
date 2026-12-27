@@ -1,5 +1,9 @@
+import type { BackupPreview } from "./backup";
+
 /** 自托管网页版：页面由 selfhost/server.mjs 提供，资料通过同源接口读写。 */
-export const isWeb = () => import.meta.env?.VITE_ZHIYU_WEB === "1";
+export const hasWebRoutes = () =>
+  typeof document !== "undefined" && document.documentElement.dataset.zhiyuWeb === "1";
+export const isWeb = () => import.meta.env?.VITE_ZHIYU_WEB === "1" || hasWebRoutes();
 
 export class WebConflictError extends Error {}
 
@@ -15,7 +19,11 @@ export async function webApi<T>(
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   if (res.status === 401) {
-    location.assign("/login");
+    const view =
+      hasWebRoutes() && /^\/[a-z]{1,20}$/.test(location.pathname)
+        ? "#" + location.pathname.slice(1)
+        : "";
+    location.assign("/login" + view);
     throw new Error("登录已过期，请重新登录");
   }
   const data = await res.json().catch(() => ({}));
@@ -49,22 +57,40 @@ export async function webDownloadBackup(password: string) {
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }
 
-/** 用桌面版或网页版的备份文件替换服务器上的资料。 */
-export async function webRestoreBackup(file: File, password: string) {
+export interface WebRestorePreview {
+  ticket: string;
+  current: BackupPreview["summary"] | null;
+  preview: BackupPreview;
+}
+
+/** 读取和确认都上传原始加密文件，服务端无需在两次请求之间保留文件或密码。 */
+async function uploadBackup(path: string, file: File, password: string, ticket?: string) {
   const bytes = new TextEncoder().encode(password);
   let binary = "";
   for (const byte of bytes) binary += String.fromCharCode(byte);
-  const res = await fetch("/api/web/restore", {
+  const res = await fetch(path, {
     method: "POST",
     credentials: "same-origin",
     headers: {
       "content-type": "application/octet-stream",
       "x-zhiyu": "1",
       "x-zhiyu-backup-password": btoa(binary),
+      ...(ticket ? { "x-zhiyu-restore-ticket": ticket } : {}),
     },
     body: file,
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data.error ?? "恢复失败");
-  return data as { ok: true; files: number };
+  return data;
+}
+
+export async function webPreviewBackup(file: File, password: string): Promise<WebRestorePreview> {
+  const data = await uploadBackup("/api/web/restore/preview", file, password);
+  if (!data.ticket || !data.preview?.summary) throw new Error("无法读取备份预览。");
+  return data;
+}
+
+export async function webRestoreBackup(file: File, password: string, ticket: string) {
+  const data = await uploadBackup("/api/web/restore", file, password, ticket);
+  if (data.ok !== true) throw new Error("未完成恢复，请检查服务器上的资料。");
 }

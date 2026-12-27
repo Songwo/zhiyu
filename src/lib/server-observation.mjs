@@ -13,7 +13,7 @@ export function hasServerObservation(server) {
 
 /** @param {ServerObservation} server */
 export function serverNeedsAttention(server) {
-  return hasServerObservation(server) && server.status !== "online";
+  return hasServerObservation(server) && (Boolean(server.probeError) || server.status !== "online");
 }
 
 /** 用户为这台主机关闭了自动采集（例如本机连不上），不探测、不告警。 @param {{collect?: boolean}} server */

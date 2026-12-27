@@ -1,6 +1,6 @@
 import { AssetOrganizer } from "./asset-organizer";
-import { lazy, Suspense, useEffect, useMemo, useState } from "react";
-import { useShallow } from "zustand/react/shallow";
+import { AssetColumns, ColumnScroll } from "./asset-columns";
+import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowDown,
   ArrowUp,
@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import {
   flexRender,
+  functionalUpdate,
   getCoreRowModel,
   getPaginationRowModel,
   getSortedRowModel,
@@ -22,17 +23,19 @@ import {
 } from "@tanstack/react-table";
 import { useAppStore } from "@/lib/store";
 import { useSettings } from "@/lib/settings";
+import { columnVisibility, defaultTable, TABLE_SIZES } from "@/lib/table-preferences";
 import { useDocuments } from "@/lib/documents";
 import { confirmedRelations, relatedResources, resourceRows } from "@/lib/resource-relations.mjs";
-import { selectResourceSnapshot } from "@/lib/resource-inventory";
-import { assetRows, filterAssetRows, VIEW_ASSET_KIND, type AssetRow } from "@/lib/asset-view";
+import { useAssetListing } from "@/lib/use-asset-listing";
+import { searchTerms } from "@/lib/search-terms";
+import type { AssetRow } from "@/lib/asset-view";
 import type { AssetKind } from "@/lib/types";
 import { formatBilling } from "@/lib/billing";
 import { refKey } from "@/lib/operations";
 import { KIND_LABEL } from "@/lib/status";
 import { t, getLocale, intlLocale } from "@/lib/i18n";
 import { cn, daysUntil, formatDate, formatUsd } from "@/lib/utils";
-import { openFromEvent } from "./asset-card";
+import { openFromEvent } from "@/lib/open-asset";
 import { Button } from "./ui/button";
 import { Select } from "./ui/input";
 import { StatusBadge } from "./ui/status-badge";
@@ -41,31 +44,18 @@ import { DnsManager } from "./integrations/dns-manager";
 const AssetGraph = lazy(() => import("./asset-graph"));
 
 export function AssetWorkspace() {
-  const snapshot = useAppStore(useShallow(selectResourceSnapshot));
-  const { view, query, filter, tagFilter, links } = useAppStore(
-    useShallow((state) => ({
-      view: state.view,
-      query: state.query,
-      filter: state.filter,
-      tagFilter: state.tagFilter,
-      links: state.links,
-    })),
-  );
+  const view = useAppStore((s) => s.view);
+  const links = useAppStore((s) => s.links);
   const configuredLayout = useSettings((state) => state.assetLayout);
   const standaloneGraph = view === "relations";
   const graph = standaloneGraph || configuredLayout === "graph";
-  const kind = VIEW_ASSET_KIND[view];
+  const { snapshot, query, base, rows, kind, filterKey } = useAssetListing();
   const documents = useDocuments((state) => (graph ? state.list : null));
   const [all, setAll] = useState(false);
   useEffect(() => {
     if (graph) void useDocuments.getState().load();
   }, [graph]);
   // 行数据只算一次；关系图用的资源、关联和图节点只在图视图里才计算，表格视图不为它们付出代价。
-  const base = useMemo(() => assetRows(snapshot), [snapshot]);
-  const rows = useMemo(
-    () => filterAssetRows(base, view, query, filter === "attention", tagFilter),
-    [base, view, query, filter, tagFilter],
-  );
   const resources = useMemo(
     () => (documents ? resourceRows(base, documents, snapshot) : []),
     [base, documents, snapshot],
@@ -76,13 +66,13 @@ export function AssetWorkspace() {
   );
   const graphRows = useMemo(() => {
     if (!graph) return [];
-    const search = query.toLocaleLowerCase();
+    const matches = searchTerms(query);
     return standaloneGraph || all
-      ? search
+      ? query.trim()
         ? relatedResources(
             resources,
             relations,
-            resources.filter((row) => row.search.includes(search)),
+            resources.filter((row) => matches(row.search)),
           )
         : resources
       : relatedResources(resources, relations, rows);
@@ -95,11 +85,6 @@ export function AssetWorkspace() {
         standaloneGraph && "asset-workspace-relations",
       )}
     >
-      {!graph && (
-        <div className="workspace-summary flex flex-wrap items-center justify-between gap-2">
-          <span>{t("{0} 项资产", rows.length.toLocaleString(intlLocale()))}</span>
-        </div>
-      )}
       {graph ? (
         <Suspense
           fallback={
@@ -117,14 +102,8 @@ export function AssetWorkspace() {
             onScopeChange={standaloneGraph ? undefined : setAll}
           />
         </Suspense>
-      ) : rows.length === 0 ? (
-        <p className="workspace-empty">{t("没有匹配的资产")}</p>
       ) : (
-        <AssetTable
-          key={JSON.stringify([kind, query, filter, tagFilter])}
-          rows={rows}
-          kind={kind}
-        />
+        <AssetTable key={kind ?? "all"} filterKey={filterKey} rows={rows} kind={kind} />
       )}
     </div>
   );
@@ -157,9 +136,19 @@ const SERVICE_CATEGORY_LABEL: Record<string, string> = {
   custom: "自建服务",
 };
 
-function AssetTable({ rows, kind }: { rows: AssetRow[]; kind?: AssetKind }) {
-  const [sorting, setSorting] = useState<SortingState>([{ id: "name", desc: false }]);
-  const [pagination, setPagination] = useState({ pageIndex: 0, pageSize: 25 });
+function AssetTable({
+  rows,
+  kind,
+  filterKey,
+}: {
+  rows: AssetRow[];
+  kind?: AssetKind;
+  filterKey: string;
+}) {
+  const scope = kind ?? "all";
+  const preference = useSettings((s) => s.tablePreferences[scope] ?? defaultTable);
+  const savePreference = useSettings((s) => s.setTablePreference);
+  const [pagination, setPagination] = useState({ pageIndex: 0, pageSize: preference.pageSize });
   const [dns, setDns] = useState<AssetRow | null>(null);
   const locale = getLocale();
   const columns = useMemo<ColumnDef<AssetRow>[]>(() => {
@@ -167,6 +156,7 @@ function AssetTable({ rows, kind }: { rows: AssetRow[]; kind?: AssetKind }) {
     const dash = "-";
     const name = (header: string): ColumnDef<AssetRow> => ({
       accessorKey: "name",
+      enableHiding: false,
       header,
       meta: { width: 210 },
       sortingFn: (a, b) => collator.compare(a.original.name, b.original.name),
@@ -194,7 +184,11 @@ function AssetTable({ rows, kind }: { rows: AssetRow[]; kind?: AssetKind }) {
         ({ offline: 0, warning: 1, online: 2 })[a.original.status] -
         { offline: 0, warning: 1, online: 2 }[b.original.status],
       cell: ({ row }) => (
-        <StatusBadge status={row.original.status} pending={row.original.pending} />
+        <StatusBadge
+          status={row.original.status}
+          pending={row.original.pending}
+          pendingLabel={row.original.paused ? t("已暂停采集") : undefined}
+        />
       ),
     };
     const expires = (header: string): ColumnDef<AssetRow> => ({
@@ -211,7 +205,7 @@ function AssetTable({ rows, kind }: { rows: AssetRow[]; kind?: AssetKind }) {
             <span>{formatDate(value)}</span>
             {Number.isFinite(days) && (
               <small className={days <= 7 ? "table-stack-warn" : undefined}>
-                {days <= 0 ? t("已过期") : t("{0} 天后", days)}
+                {days < 0 ? t("已过期") : days === 0 ? t("今天到期") : t("{0} 天后", days)}
               </small>
             )}
           </span>
@@ -267,6 +261,7 @@ function AssetTable({ rows, kind }: { rows: AssetRow[]; kind?: AssetKind }) {
     };
     const actions: ColumnDef<AssetRow> = {
       id: "actions",
+      enableHiding: false,
       header: t("操作"),
       meta: { width: kind === "domain" ? 128 : 94 },
       enableSorting: false,
@@ -426,22 +421,79 @@ function AssetTable({ rows, kind }: { rows: AssetRow[]; kind?: AssetKind }) {
         return [name(t("名称")), type, status, expires(t("到期 / 续费")), cost, tags, actions];
     }
   }, [locale, kind]);
+  const sorting = useMemo<SortingState>(() => {
+    const fields = new Set(
+      columns.map(
+        (column) => column.id ?? ("accessorKey" in column ? column.accessorKey : undefined),
+      ),
+    );
+    const valid = preference.sorting.filter((column) => fields.has(column.id));
+    return preference.sorting.length && !valid.length ? defaultTable.sorting : valid;
+  }, [columns, preference]);
   const [selection, setSelection] = useState<Record<string, boolean>>({});
+  const visibility = useMemo(
+    () => columnVisibility(preference.hiddenColumns),
+    [preference.hiddenColumns],
+  );
+  // 条件变化只清空勾选并回到首页，保留排序和每页条数。采集更新时保留当前位置。
+  const [previousKey, setPreviousKey] = useState(filterKey);
+  const lastPage = Math.max(0, Math.ceil(rows.length / pagination.pageSize) - 1);
+  if (filterKey !== previousKey) {
+    setPreviousKey(filterKey);
+    setSelection({});
+    setPagination({ ...pagination, pageIndex: 0 });
+  } else if (pagination.pageIndex > lastPage) {
+    setPagination({ ...pagination, pageIndex: lastPage });
+  }
   const table = useReactTable({
+    autoResetPageIndex: false,
     data: rows,
     columns,
-    state: { sorting, pagination, rowSelection: selection },
+    state: { sorting, pagination, rowSelection: selection, columnVisibility: visibility },
+    onColumnVisibilityChange: (update) => {
+      const next = functionalUpdate(update, visibility);
+      const hiddenColumns = Object.keys(next).filter((id) => !next[id]);
+      savePreference(scope, { pageSize: pagination.pageSize, sorting, hiddenColumns });
+      if (sorting.some((column) => hiddenColumns.includes(column.id)))
+        setPagination((state) => ({ ...state, pageIndex: 0 }));
+    },
     onRowSelectionChange: setSelection,
-    onSortingChange: setSorting,
+    onSortingChange: (update) => {
+      savePreference(scope, {
+        hiddenColumns: preference.hiddenColumns,
+        pageSize: pagination.pageSize,
+        sorting: functionalUpdate(update, sorting),
+      });
+      setPagination((state) => ({ ...state, pageIndex: 0 }));
+    },
     onPaginationChange: setPagination,
     getRowId: refKey,
     getCoreRowModel: getCoreRowModel(),
     getSortedRowModel: getSortedRowModel(),
     getPaginationRowModel: getPaginationRowModel(),
   });
+  const region = useRef<HTMLDivElement>(null);
+  const sortKey = sorting.map(({ id, desc }) => id + Number(desc)).join(",");
+  useLayoutEffect(() => {
+    if (region.current) region.current.scrollTop = 0;
+  }, [pagination.pageIndex, pagination.pageSize, sortKey, filterKey]);
+  if (!rows.length) return <p className="workspace-empty">{t("没有匹配的资产")}</p>;
   const selected = table.getSelectedRowModel().rows.map((row) => row.id);
+  const otherWidth = table
+    .getVisibleLeafColumns()
+    .reduce(
+      (sum, column) => (column.id === "name" ? sum : sum + (column.columnDef.meta?.width ?? 120)),
+      42,
+    );
   return (
     <>
+      <div className="workspace-summary flex flex-wrap items-center justify-between gap-2">
+        <span>{t("{0} 项资产", rows.length.toLocaleString(intlLocale()))}</span>
+        <div className="asset-column-controls">
+          <ColumnScroll region={region} />
+          <AssetColumns table={table} scope={scope} />
+        </div>
+      </div>
       {selected.length > 0 && (
         <div className="flex flex-wrap items-center gap-2 py-2">
           <AssetOrganizer initial={selected} onApplied={() => setSelection({})} />
@@ -453,16 +505,16 @@ function AssetTable({ rows, kind }: { rows: AssetRow[]; kind?: AssetKind }) {
           </Button>
         </div>
       )}
-      <div className="asset-table-scroll" tabIndex={0} role="region" aria-label={t("资产表格")}>
+      <div
+        ref={region}
+        className="asset-table-scroll"
+        tabIndex={0}
+        role="region"
+        aria-label={t("资产表格")}
+      >
         <table
           className="asset-table"
-          style={{
-            minWidth:
-              42 +
-              table
-                .getVisibleLeafColumns()
-                .reduce((sum, column) => sum + (column.columnDef.meta?.width ?? 120), 0),
-          }}
+          style={{ minWidth: `calc(var(--asset-name-width, 210px) + ${otherWidth}px)` }}
         >
           <thead>
             {table.getHeaderGroups().map((group) => (
@@ -482,7 +534,12 @@ function AssetTable({ rows, kind }: { rows: AssetRow[]; kind?: AssetKind }) {
                   <th
                     key={header.id}
                     scope="col"
-                    style={{ width: header.column.columnDef.meta?.width }}
+                    style={{
+                      width:
+                        header.column.id === "name"
+                          ? "var(--asset-name-width, 210px)"
+                          : header.column.columnDef.meta?.width,
+                    }}
                     aria-sort={
                       header.column.getIsSorted() === "asc"
                         ? "ascending"
@@ -539,8 +596,12 @@ function AssetTable({ rows, kind }: { rows: AssetRow[]; kind?: AssetKind }) {
           className="w-36 text-meta"
           aria-label={t("每页条数")}
           value={String(pagination.pageSize)}
-          onValueChange={(value) => table.setPageSize(Number(value))}
-          options={[25, 50, 100].map((n) => ({ value: String(n), label: t("每页 {0} 项", n) }))}
+          onValueChange={(value) => {
+            const pageSize = Number(value);
+            savePreference(scope, { pageSize, sorting, hiddenColumns: preference.hiddenColumns });
+            table.setPageSize(pageSize);
+          }}
+          options={TABLE_SIZES.map((n) => ({ value: String(n), label: t("每页 {0} 项", n) }))}
         />
         <span className="ml-auto" aria-live="polite">
           {t("第 {0} / {1} 页", pagination.pageIndex + 1, table.getPageCount())}

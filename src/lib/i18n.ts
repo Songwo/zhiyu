@@ -1,5 +1,3 @@
-import { EN } from "./i18n-en.ts";
-
 export type LocaleChoice = "system" | "zh" | "en";
 export type Locale = "zh" | "en";
 
@@ -13,10 +11,19 @@ export type Locale = "zh" | "en";
  * `npm run i18n:check` reports.
  */
 let current: Locale = "zh";
+let requested: Locale = current;
+let english: Record<string, string> | undefined;
 const listeners = new Set<() => void>();
 
-export function setLocale(locale: Locale) {
+/** 中文直接用原文。首次请求英文时才下载词典，完成前保持当前界面语言。 */
+export async function setLocale(locale: Locale) {
+  requested = locale;
   if (current === locale) return;
+  if (locale === "en" && !english) {
+    english = (await import("./i18n-en.ts")).EN;
+    // 下载期间可能已经切回中文，或由另一个同语言请求先行完成。
+    if (requested !== locale || getLocale() === locale) return;
+  }
   current = locale;
   for (const listener of listeners) listener();
 }
@@ -46,7 +53,7 @@ export function intlLocale(): string {
  */
 export function t(zh: string, ...args: Array<string | number>): string {
   const key = zh.replace(/\r\n/g, "\n");
-  const raw = current === "en" ? (EN[key] ?? zh) : zh;
+  const raw = current === "en" ? (english?.[key] ?? zh) : zh;
   if (args.length === 0) return raw;
   return raw.replace(/\{(\d+)\}/g, (match: string, i: string) => {
     const value = args[Number(i)];

@@ -194,6 +194,22 @@
 .integration-entry > .min-w-0 {
   flex-basis: 210px;
 }
+.integration-entry.integration-domain-connect {
+  padding: 6px 8px 6px 14px;
+}
+@container workspace (max-width: 680px) {
+  .integration-entry.integration-domain-connect {
+    padding: 0;
+    margin-block: 10px;
+  }
+  .integration-domain-connect > .min-w-0 {
+    display: none;
+  }
+  .integration-domain-connect > button {
+    min-height: 44px;
+    width: 100%;
+  }
+}
 .settings-dialog.integrations-settings-dialog {
   max-width: 70rem;
   height: min(800px, 90vh);

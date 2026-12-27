@@ -24,8 +24,12 @@ const TYPES = new Set([
   "horizontalRule",
   "image",
 ]);
+export function validDocumentId(id) {
+  return typeof id === "string" && /^doc-[a-zA-Z0-9-]{1,80}$/.test(id);
+}
+
 export function normalizeDocument(input) {
-  if (!input || typeof input !== "object" || !/^doc-[a-zA-Z0-9-]{1,80}$/.test(input.id))
+  if (!input || typeof input !== "object" || !validDocumentId(input.id))
     throw new Error("文档标识无效");
   if (JSON.stringify(input).length > 16 * 1024 * 1024) throw new Error("单篇文档不能超过 16 MiB");
   if (input.markdown !== undefined && typeof input.markdown !== "string")
@@ -174,7 +178,7 @@ export class DocumentsStore {
     this.#readMetadataFile = readMetadataFile;
   }
   #path(id) {
-    if (!/^doc-[a-zA-Z0-9-]{1,80}$/.test(id)) throw new Error("文档标识无效");
+    if (!validDocumentId(id)) throw new Error("文档标识无效");
     return join(this.#directory, id + ".json");
   }
   async list() {

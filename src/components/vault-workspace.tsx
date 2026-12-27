@@ -1,3 +1,4 @@
+import { searchTerms } from "@/lib/search-terms";
 import { isWeb } from "@/lib/web";
 import { vaultApi } from "@/lib/vault-api";
 import { useState } from "react";
@@ -32,7 +33,7 @@ import { matchesTags } from "@/lib/tags";
 import type { Secret } from "@/lib/types";
 import { Button } from "./ui/button";
 import { Field, Input, Select } from "./ui/input";
-import { openFromEvent } from "./asset-card";
+import { openFromEvent } from "@/lib/open-asset";
 import { CollectionCard } from "./ui/collection-card";
 import { WorkspaceSectionHeader } from "./ui/workspace-layout";
 import { BrowserPasswordTransfer } from "./browser-password-transfer";
@@ -62,14 +63,15 @@ export function VaultWorkspace() {
   const [editor, setEditor] = useState<SecretFolder | "new" | null>(null);
   const [busy, setBusy] = useState(false);
   const [transferOpen, setTransferOpen] = useState(false);
-  const query = state.query.trim().toLocaleLowerCase();
+  const query = state.query.trim();
+  const matches = searchTerms(query);
   const matching = state.secrets.filter(
     (secret) =>
-      `${secret.name} ${secret.kind} ${secret.hint} ${secret.tags.join(" ")} ${t(
-        folders.find((item) => item.id === secretFolderId(secret, folders))?.name ?? "未分组",
-      )}`
-        .toLocaleLowerCase()
-        .includes(query) &&
+      matches(
+        `${secret.name} ${secret.kind} ${secret.hint} ${secret.tags.join(" ")} ${t(
+          folders.find((item) => item.id === secretFolderId(secret, folders))?.name ?? "未分组",
+        )}`.toLowerCase(),
+      ) &&
       matchesTags(secret, state.tagFilter) &&
       (state.filter !== "attention" || secret.status !== "online"),
   );
@@ -195,7 +197,7 @@ export function VaultWorkspace() {
         <div className="collection-grid">
           {query &&
             !matching.length &&
-            !allFolders.some((item) => t(item.name).toLocaleLowerCase().includes(query)) && (
+            !allFolders.some((item) => matches(t(item.name).toLowerCase())) && (
               <div className="col-span-full py-16 text-center text-muted">
                 <FolderOpen className="mx-auto mb-3 size-10" strokeWidth={1} />
                 <p>{t("没有匹配的密钥。")}</p>
@@ -205,7 +207,7 @@ export function VaultWorkspace() {
             .filter(
               (item) =>
                 !query ||
-                t(item.name).toLocaleLowerCase().includes(query) ||
+                matches(t(item.name).toLowerCase()) ||
                 matching.some((secret) => secretFolderId(secret, folders) === item.id),
             )
             .map((item) => {

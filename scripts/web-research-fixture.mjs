@@ -8,7 +8,7 @@ import { createResearchService } from "../services/identity-login/research-servi
 import { createWebServer } from "../selfhost/server.mjs";
 
 /** 真实 HTTP 链路：Web → 身份服务 → 合成 OAuth / Exa / TypeSafe；不花真实额度。 */
-export async function webResearchFixture({ built = false, additionalFetch } = {}) {
+export async function webResearchFixture({ built = false, additionalFetch, renderer } = {}) {
   const root = await mkdtemp(join(tmpdir(), "zhiyu-web-research-"));
   const behavior = { delay: 100, exaStatus: 200, jevStatus: 200, denied: false };
   const calls = [];
@@ -124,6 +124,7 @@ export async function webResearchFixture({ built = false, additionalFetch } = {}
   const webOptions = {
     root: join(root, "web"),
     staticDir,
+    renderer,
     log: { log() {}, error() {} },
     schedulePush: false,
     analysisBaseUrl: providerBase,

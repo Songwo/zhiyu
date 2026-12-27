@@ -1,15 +1,4 @@
-import {
-  Check,
-  Copy,
-  Cpu,
-  Flame,
-  Network,
-  Play,
-  ShieldAlert,
-  SquareTerminal,
-  Terminal,
-  Wrench,
-} from "lucide-react";
+import { Check, Copy, SquareTerminal, Terminal, Wrench } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Button } from "./ui/button";

@@ -1,11 +1,4 @@
-import {
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  useSyncExternalStore,
-  type CSSProperties,
-} from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore, type CSSProperties } from "react";
 import { ChevronLeft, ChevronRight, History } from "lucide-react";
 import { useAppStore } from "@/lib/store";
 import {
@@ -51,23 +44,12 @@ export function ActivityJournal() {
   const activity = useAppStore((state) => state.activity);
   const mounted = useMounted();
   const [clock, setClock] = useState(() => Date.now());
-  const chartRef = useRef<HTMLDivElement>(null);
   const [date, setDate] = useState("");
   const [kind, setKind] = useState("all");
   const [page, setPage] = useState(1);
   useEffect(() => {
     const timer = window.setInterval(() => setClock(Date.now()), 60_000);
     return () => window.clearInterval(timer);
-  }, []);
-  useEffect(() => {
-    const chart = chartRef.current;
-    if (!chart) return;
-    // 窄屏默认展示最近日期，横向滚动仍可查看更早的活动。
-    const observer = new ResizeObserver(() => {
-      chart.scrollLeft = chart.scrollWidth;
-    });
-    observer.observe(chart);
-    return () => observer.disconnect();
   }, []);
   const view = useMemo(() => {
     // 首帧只渲染与时间无关的占位，挂载后再按浏览器时钟计算。
@@ -110,7 +92,6 @@ export function ActivityJournal() {
         <span>{view ? t("{0} 天有活动", activeDays) : ""}</span>
       </div>
       <div
-        ref={chartRef}
         className="activity-chart-scroll"
         role="group"
         aria-label={t("近 14 天活动，点击日期筛选")}

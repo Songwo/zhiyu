@@ -1,10 +1,11 @@
+import "./asset-card.css";
 import { hostBridge } from "@/lib/web-bridge";
 import {
   hasServerMetrics,
   hasServerObservation,
   isCollectionPaused,
 } from "@/lib/server-observation.mjs";
-import type { MouseEvent } from "react";
+import { openFromEvent } from "@/lib/open-asset";
 import {
   CircleAlert,
   Copy,
@@ -13,6 +14,7 @@ import {
   KeyRound,
   Loader2,
   Mail,
+  Pencil,
   Radio,
   Server,
   Shield,
@@ -28,34 +30,34 @@ import { useLive } from "@/lib/live";
 import { useProbeState } from "@/lib/probes";
 import { tagsOf } from "@/lib/tags";
 import { barTone } from "@/lib/status";
+import { operationalStatus } from "@/lib/ops-health";
 import { useAppStore } from "@/lib/store";
-import type {
-  AiAsset,
-  AssetKind,
-  Certificate,
-  Domain,
-  Mailbox,
-  Secret,
-  Server as ServerT,
-} from "@/lib/types";
+import type { AiAsset, Certificate, Domain, Mailbox, Secret, Server as ServerT } from "@/lib/types";
 import { cn, copyText, daysUntil, formatDate, formatUsd } from "@/lib/utils";
 import { t } from "@/lib/i18n";
 
 import { StatusBadge } from "./ui/status-badge";
 
-export function openFromEvent(e: MouseEvent<HTMLElement>, kind: AssetKind, id: string) {
-  const el = e.currentTarget;
-  const r = el.getBoundingClientRect();
-  useAppStore.getState().setExpanded({
-    kind,
-    id,
-    origin: { x: r.left, y: r.top, w: r.width, h: r.height },
-  });
-}
-
-export function AssetCardTitle({ compact, children }: { compact: boolean; children: string }) {
+export function AssetCardTitle({
+  compact,
+  children,
+  label,
+}: {
+  compact: boolean;
+  children: string;
+  label?: string;
+}) {
   return compact ? (
-    <h3 className="truncate font-semibold tracking-tight text-ink">{children}</h3>
+    <h3 className="min-w-0 truncate font-semibold tracking-tight text-ink" aria-label={children}>
+      <button
+        type="button"
+        className="asset-open"
+        aria-label={label ?? t("查看资产「{0}」", children)}
+        title={children}
+      >
+        {children}
+      </button>
+    </h3>
   ) : (
     <h1 className="detail-asset-title">{children}</h1>
   );
@@ -66,7 +68,8 @@ export function ServerCard({ data, compact = true }: { data: ServerT; compact?: 
   const liveMem = useLive((s) => s.memory[data.id]);
   const cpu = liveCpu ?? data.cpu;
   const mem = liveMem ?? data.memory;
-  const status = data.status;
+  const current = operationalStatus(data);
+  const status = current === "paused" || current === "pending" ? data.status : current;
   const paused = isCollectionPaused(data);
   const observed = hasServerObservation(data);
   const measured = hasServerMetrics(data);
@@ -75,7 +78,7 @@ export function ServerCard({ data, compact = true }: { data: ServerT; compact?: 
     <article
       className={cn(
         "group relative bg-card text-left transition-all",
-        compact ? "asset-card-valuable card-tap cursor-pointer" : "asset-card-detail",
+        compact ? "asset-card-valuable card-tap cursor-pointer server-card" : "asset-card-detail",
       )}
       data-asset-id={compact ? data.id : undefined}
       onClick={compact ? (e) => openFromEvent(e, "server", data.id) : undefined}
@@ -95,30 +98,70 @@ export function ServerCard({ data, compact = true }: { data: ServerT; compact?: 
             <AssetCardTitle compact={compact}>{data.name}</AssetCardTitle>
             <StatusBadge
               status={status}
-              sonar={status === "online"}
+              sonar={!compact && status === "online"}
               pending={!observed}
               pendingLabel={paused ? t("已暂停采集") : undefined}
             />
           </div>
           <p className="mt-0.5 truncate text-meta text-muted">
-            {data.label} · {data.os}
+            {[data.label, data.os].filter(Boolean).join(" · ")}
           </p>
         </div>
       </header>
 
-      <div className="mt-3 flex items-center justify-between">
-        <span className="code-text select-all">
-          {data.username}@{data.host}
+      <div className="server-address">
+        <span
+          className="code-text select-all"
+          title={data.username + "@" + data.host + ":" + data.port}
+        >
+          <span className="min-w-0 truncate">
+            {data.username}@{data.host}
+          </span>
           <span className="text-subtle">:{data.port}</span>
         </span>
-        <span className="text-2xs font-medium text-subtle">{data.region}</span>
+        {compact && data.host && (
+          <button
+            type="button"
+            className="server-quick-action"
+            aria-label={t("复制「{0}」的主机地址", data.name)}
+            title={t("复制主机地址")}
+            onClick={(e) => {
+              e.stopPropagation();
+              void copyWithFeedback(data.host);
+            }}
+          >
+            <Copy aria-hidden="true" />
+          </button>
+        )}
+        {data.region && (
+          <span className="ml-auto truncate text-2xs font-medium text-muted" title={data.region}>
+            {data.region}
+          </span>
+        )}
       </div>
 
-      {/* Node / Docs / Secret Indicators */}
+      {measured ? (
+        <div
+          className={cn("server-metrics grid grid-cols-3 gap-3", paused && "opacity-65")}
+          title={paused ? t("已暂停采集，显示的是上次的数据") : undefined}
+        >
+          <Metric label="CPU" value={cpu} />
+          <Metric label={t("内存")} value={mem} />
+          <Metric label={t("磁盘")} value={data.disk} />
+        </div>
+      ) : (
+        <p className="server-missing rounded-lg bg-surface p-3 text-meta text-muted">
+          {paused
+            ? t("已关闭自动采集：不会连接这台主机，也不会提示离线。")
+            : t("暂无监控数据，配置 SSH 后可手动采集。")}
+        </p>
+      )}
+
+      {/* 关联资料放在监控读数下方，保持同一行服务器的三项指标对齐。 */}
       {(Boolean(data.nodes?.length) ||
         Boolean(data.docs?.trim()) ||
         Boolean(data.customSecrets?.length)) && (
-        <div className="mt-2.5 flex flex-wrap items-center gap-1.5 text-[11px]">
+        <div className="server-links flex flex-wrap items-center gap-1.5 text-[11px]">
           {Boolean(data.nodes?.length) && (
             <span className="asset-feature-chip">
               <Radio aria-hidden="true" />
@@ -140,39 +183,41 @@ export function ServerCard({ data, compact = true }: { data: ServerT; compact?: 
         </div>
       )}
 
-      {measured ? (
-        <div
-          className={cn("mt-4 grid grid-cols-3 gap-3", paused && "opacity-50")}
-          title={paused ? t("已暂停采集，显示的是上次的数据") : undefined}
-        >
-          <Metric label="CPU" value={cpu} />
-          <Metric label={t("内存")} value={mem} />
-          <Metric label={t("磁盘")} value={data.disk} />
+      {data.expiresAt && Number.isFinite(daysUntil(data.expiresAt)) && (
+        <div className="server-expiry">
+          <span>{t("到期 {0}", formatDate(data.expiresAt))}</span>
+          <ExpiryBadge date={data.expiresAt} />
         </div>
-      ) : (
-        <p className="mt-4 rounded-lg bg-surface p-3 text-meta text-muted">
-          {paused
-            ? t("已关闭自动采集：不会连接这台主机，也不会提示离线。")
-            : t("暂无监控数据，配置 SSH 后可手动采集。")}
-        </p>
       )}
-
-      <div className="mt-3.5 flex flex-wrap items-center gap-1.5 border-t border-line/60 pt-2.5">
-        {data.tags.map((t) => (
-          <CardTag key={t} tag={t} />
-        ))}
-        <span className="ml-auto text-2xs tabular-nums text-subtle">
+      <TagRow tags={tagsOf(data)} />
+      <footer className="server-footer">
+        <span className="mr-auto text-2xs tabular-nums text-muted">
           {measured ? (
             <>
               {t("运行 {0}", data.uptime)} · <TimeAgo iso={data.lastSeen} />
             </>
-          ) : paused ? null : (
+          ) : paused ? (
+            t("已暂停采集")
+          ) : (
             t("未采集")
           )}
         </span>
         <CollectSwitch server={data} />
-      </div>
-
+        {compact && (
+          <button
+            type="button"
+            className="server-quick-action"
+            aria-label={t("编辑服务器「{0}」", data.name)}
+            title={t("编辑")}
+            onClick={(event) => {
+              event.stopPropagation();
+              useAppStore.getState().openComposer("server", data.id);
+            }}
+          >
+            <Pencil aria-hidden="true" />
+          </button>
+        )}
+      </footer>
       {!paused && <ProbeNote id={data.id} error={data.probeError} at={data.probedAt} />}
       {!paused && data.probeError && data.sshConfigured !== false && (
         <p className="mt-1 text-2xs text-subtle">
@@ -302,29 +347,52 @@ function TagRow({ tags }: { tags: string[] }) {
 
 function Metric({ label, value }: { label: string; value: number }) {
   const tone = barTone(value);
-  const clamped = Math.max(0, Math.min(100, Math.round(value)));
+  const clamped = Number.isFinite(value) ? Math.max(0, Math.min(100, Math.round(value))) : null;
   return (
     <div>
       <div className="mb-1.5 flex justify-between text-2xs text-muted">
         <span className="font-medium">{label}</span>
-        <span className="tabular-nums font-semibold text-ink">{clamped}%</span>
+        <span className="tabular-nums font-semibold text-ink">
+          {clamped === null ? "–" : clamped + "%"}
+        </span>
       </div>
-      <div className="laser-bar">
+      <div
+        className="laser-bar"
+        role={clamped !== null ? "meter" : undefined}
+        aria-label={label}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={clamped ?? undefined}
+      >
         <div
           className={cn(
             "laser-bar-fill",
             tone === "warn" && "warning",
             tone === "crit" && "critical",
           )}
-          style={{ width: `${clamped}%` }}
+          style={{ transform: "scaleX(" + (clamped ?? 0) / 100 + ")" }}
         />
       </div>
     </div>
   );
 }
 
+function ExpiryBadge({ date }: { date: string }) {
+  const days = daysUntil(date);
+  if (!Number.isFinite(days)) return <span className="chip chip-mute">{t("未填到期日")}</span>;
+  return (
+    <span
+      className={cn(
+        "badge",
+        days <= 7 ? "badge-invalid" : days <= 30 ? "badge-cooling" : "badge-valid",
+      )}
+    >
+      {days < 0 ? t("已过期") : days === 0 ? t("今天到期") : t("{0} 天到期", days)}
+    </span>
+  );
+}
+
 export function DomainCard({ data, compact = true }: { data: Domain; compact?: boolean }) {
-  const d = daysUntil(data.expiresAt);
   return (
     <article
       className={cn(
@@ -347,14 +415,7 @@ export function DomainCard({ data, compact = true }: { data: Domain; compact?: b
         <div className="min-w-0 flex-1">
           <div className="flex items-center justify-between gap-2">
             <AssetCardTitle compact={compact}>{data.name}</AssetCardTitle>
-            <span
-              className={cn(
-                "badge",
-                d <= 7 ? "badge-invalid" : d <= 30 ? "badge-cooling" : "badge-valid",
-              )}
-            >
-              {d <= 0 ? t("已过期") : t("{0} 天到期", d)}
-            </span>
+            <ExpiryBadge date={data.expiresAt} />
           </div>
           <p className="mt-0.5 text-meta text-muted">
             {data.registrar} · DNS {data.dns}
@@ -376,7 +437,8 @@ export function DomainCard({ data, compact = true }: { data: Domain; compact?: b
         <div className="mt-4 space-y-2 border-t border-line pt-4 text-meta text-muted">
           <p className="text-2xs font-semibold text-subtle uppercase tracking-wider">Nameservers</p>
           <ul className="flex flex-wrap gap-1.5 font-mono text-2xs text-ink">
-            {data.nameservers.map((n) => (
+            {!data.nameservers?.length && <li>{t("尚未获取名称服务器")}</li>}
+            {data.nameservers?.map((n) => (
               <li key={n} className="code-text">
                 {n}
               </li>
@@ -604,7 +666,6 @@ function SecretReveal({ value }: { value: string }) {
 }
 
 export function CertCard({ data, compact = true }: { data: Certificate; compact?: boolean }) {
-  const d = daysUntil(data.expiresAt);
   return (
     <article
       className={cn(
@@ -627,14 +688,7 @@ export function CertCard({ data, compact = true }: { data: Certificate; compact?
         <div className="min-w-0 flex-1">
           <div className="flex items-center justify-between gap-2">
             <AssetCardTitle compact={compact}>{data.cn}</AssetCardTitle>
-            <span
-              className={cn(
-                "badge",
-                d <= 7 ? "badge-invalid" : d <= 30 ? "badge-cooling" : "badge-valid",
-              )}
-            >
-              {d <= 0 ? t("已过期") : t("{0} 天到期", d)}
-            </span>
+            <ExpiryBadge date={data.expiresAt} />
           </div>
           <p className="mt-0.5 text-meta text-muted">{data.issuer}</p>
         </div>
@@ -672,6 +726,14 @@ export function CertCard({ data, compact = true }: { data: Certificate; compact?
   );
 }
 
+async function copyWithFeedback(text: string) {
+  try {
+    await copyText(text);
+    toast(t("已复制到剪贴板"));
+  } catch {
+    toast.error(t("复制失败，请手动复制"));
+  }
+}
 function CopyBtn({ text, label }: { text: string; label: string }) {
   return (
     <button
@@ -679,8 +741,7 @@ function CopyBtn({ text, label }: { text: string; label: string }) {
       className="btn btn-sm btn-outline gap-1.5"
       onClick={(e) => {
         e.stopPropagation();
-        copyText(text);
-        toast(t("已复制到剪贴板"));
+        void copyWithFeedback(text);
       }}
     >
       <Copy className="size-3.5" />

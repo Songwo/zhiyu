@@ -1,0 +1,252 @@
+.workspace-command {
+  --command-top: min(12dvh, 96px);
+  position: fixed;
+  inset: var(--command-top) 0 auto;
+  z-index: 55;
+  width: min(600px, calc(100% - 24px));
+  margin-inline: auto;
+  outline: none;
+  color: var(--color-ink);
+}
+
+.workspace-command-body {
+  border: 1px solid var(--color-line);
+  max-height: min(70dvh, calc(var(--app-viewport-height, 100dvh) - var(--command-top) - 16px));
+}
+.workspace-command-field {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+  padding: 4px 8px 0 18px;
+}
+.workspace-command-field > svg {
+  color: var(--color-muted);
+}
+.workspace-command-clear {
+  flex: none;
+  padding: 0 8px;
+  min-height: 44px;
+  font-size: 13px;
+  color: var(--color-muted);
+}
+.workspace-command-clear:hover {
+  color: var(--color-ink);
+}
+.workspace-command-filters {
+  display: flex;
+  flex: none;
+  gap: 4px;
+  padding: 0 12px 10px;
+  border-bottom: 1px solid var(--color-line);
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  scrollbar-width: thin;
+}
+.workspace-command-filters button,
+.workspace-command-expand {
+  flex: none;
+  min-width: 44px;
+  min-height: 32px;
+  padding: 2px 12px;
+  border-radius: var(--radius-sm);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--color-muted);
+  transition:
+    background-color var(--dur-fast),
+    color var(--dur-fast);
+}
+.workspace-command-filters button:hover {
+  background-color: var(--color-surface);
+}
+.workspace-command-filters button[aria-pressed="true"],
+.workspace-command-expand {
+  color: color-mix(in srgb, var(--color-link) 66%, var(--color-ink));
+  background: color-mix(in srgb, var(--color-link) 12%, var(--color-card));
+}
+.workspace-command-expand {
+  margin-top: 12px;
+}
+.workspace-command .cmd-group [cmdk-group-heading] {
+  padding-block: 10px 5px;
+  color: var(--color-muted);
+}
+.workspace-command .cmd-group [cmdk-item] {
+  font-size: 14px;
+  border-radius: var(--radius-sm);
+  transition-duration: 70ms;
+}
+.command-entry-icon {
+  color: var(--color-muted);
+}
+.workspace-command .cmd-group [cmdk-item][data-selected="true"] {
+  background: color-mix(in srgb, var(--color-link) 10%, var(--color-card));
+}
+.workspace-command .cmd-group [data-selected="true"] .command-entry-icon {
+  color: color-mix(in srgb, var(--color-link) 65%, var(--color-ink));
+}
+.command-entry-return {
+  margin-left: auto;
+  color: var(--color-muted);
+  visibility: hidden;
+}
+.workspace-command [cmdk-item][data-selected="true"] .command-entry-return {
+  visibility: visible;
+}
+.workspace-command [cmdk-item] .ml-auto + .command-entry-return {
+  margin-left: 0;
+}
+
+.workspace-command-close {
+  order: 1;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-sm);
+  color: var(--color-muted);
+}
+
+.workspace-command-close:hover {
+  background: var(--color-selected);
+}
+
+.workspace-command button:focus-visible {
+  outline: 2px solid var(--color-link);
+  outline-offset: -2px;
+}
+
+.workspace-command [cmdk-list] {
+  overscroll-behavior: contain;
+  scroll-padding-block: 6px;
+}
+
+.command-actions {
+  container-type: inline-size;
+  min-height: 44px;
+}
+.command-actions > span {
+  flex: none;
+  white-space: nowrap;
+}
+.command-page-pin {
+  min-width: 0;
+  min-height: 36px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-inline-start: auto;
+  padding-inline: 10px;
+  border-radius: var(--radius-sm);
+  color: var(--color-ink);
+  font-size: 13px;
+  font-weight: 500;
+}
+.command-page-pin > svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  color: var(--color-muted);
+}
+.command-page-pin[aria-pressed="true"] > svg {
+  color: var(--color-warning);
+}
+.command-pin-shortcut {
+  flex: none;
+  white-space: nowrap;
+  font-size: 12px;
+  color: var(--color-muted);
+}
+.command-page-pin:hover {
+  background: var(--color-surface);
+}
+@container (max-width: 545px) {
+  .command-actions:has(.command-page-pin) > span {
+    display: none;
+  }
+  .command-page-pin {
+    justify-content: center;
+    width: 100%;
+    min-height: 44px;
+    padding: 0;
+  }
+}
+@container (max-width: 316px) {
+  .command-page-pin > span {
+    white-space: normal;
+    text-align: start;
+    overflow-wrap: anywhere;
+  }
+}
+
+@media (max-width: 639px), (max-height: 540px) {
+  .workspace-command {
+    --command-top: max(10px, env(safe-area-inset-top));
+  }
+
+  .workspace-command-body {
+    max-height: calc(
+      var(--app-viewport-height, 100dvh) - var(--command-top) -
+        max(10px, env(safe-area-inset-bottom))
+    );
+  }
+
+  .workspace-command input {
+    font-size: 16px;
+  }
+
+  .workspace-command [cmdk-item],
+  .workspace-command-filters button,
+  .workspace-command-expand,
+  .workspace-command-close {
+    min-height: 44px;
+  }
+  .workspace-command-filters {
+    padding: 0 8px 6px;
+    gap: 2px;
+  }
+  .workspace-command-filters button {
+    padding-inline: 8px;
+    text-transform: capitalize;
+  }
+  .workspace-command-close {
+    width: 44px;
+  }
+  .command-entry-return {
+    display: none;
+  }
+  .command-pin-shortcut {
+    display: none;
+  }
+
+  .workspace-command [cmdk-item] .font-mono {
+    max-width: 42%;
+  }
+}
+
+@media (max-height: 400px) {
+  .workspace-command footer {
+    display: none;
+  }
+}
+
+.workspace-command[data-keyboard] {
+  top: calc(var(--visual-top) + 6px);
+}
+.workspace-command[data-keyboard] .workspace-command-body {
+  max-height: calc(var(--visual-height) - 12px);
+}
+.workspace-command[data-keyboard] footer {
+  display: none;
+}
+.workspace-command[data-keyboard] .workspace-command-field input {
+  height: 44px;
+}
+.workspace-command[data-keyboard] .workspace-command-filters {
+  padding-bottom: 2px;
+}
+.workspace-command[data-keyboard] .workspace-command-body > p[role="status"] {
+  padding-block: 4px;
+}

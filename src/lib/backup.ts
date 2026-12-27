@@ -10,6 +10,9 @@ export interface BackupPreview {
     assetTotal: number;
     documents: number;
     vaultRecords: number | null;
+    reminders: number;
+    links: number;
+    renewals: number;
   };
   fileCount: number;
   totalBytes: number;

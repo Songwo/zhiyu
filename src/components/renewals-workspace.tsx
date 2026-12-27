@@ -1,3 +1,6 @@
+import { DateTile } from "./ui/date-tile";
+import { PagedItems } from "./ui/paged-items";
+import { useRenewalModel } from "@/lib/renewal-context";
 import { ForecastPanel } from "./forecast-panel";
 import { useId, useMemo, useState } from "react";
 import {
@@ -11,14 +14,13 @@ import {
   X,
 } from "lucide-react";
 import { toast } from "sonner";
-import { useShallow } from "zustand/react/shallow";
 import {
   combinedInCny,
+  addMonths,
   daysUntilDay,
-  dueTotals,
-  renewalCalendar,
-  renewalTimeline,
-  spendSummary,
+  recurringCharge,
+  renewalCosts,
+  type SpendSummary,
   type BillingCurrency,
   type RenewalEntry,
   type RenewalKind,
@@ -27,7 +29,12 @@ import { createCalendar } from "@/lib/operations";
 import { formatBilling, formatMoney } from "@/lib/billing";
 import { expiryReminderLabel } from "@/lib/reminder-labels";
 import { useAppStore } from "@/lib/store";
-import { useLocalDay } from "@/lib/use-local-day";
+import {
+  allRenewals,
+  filterRenewals,
+  renewalCategory,
+  type RenewalFilter,
+} from "@/lib/renewal-filter";
 import { useSettings } from "@/lib/settings";
 import { t, intlLocale } from "@/lib/i18n";
 import { KIND_LABEL } from "@/lib/status";
@@ -36,8 +43,8 @@ import { Button } from "./ui/button";
 import { MarkRenewedButton } from "./mark-renewed";
 import { RemindersSection } from "./reminders-section";
 import { PageSection } from "./ui/page";
-import { WorkspaceHeader } from "./ui/workspace-layout";
-import { Input } from "./ui/input";
+import { WorkspaceControls, WorkspaceHeader, WorkspaceSearch } from "./ui/workspace-layout";
+import { Input, Select } from "./ui/input";
 
 const WINDOWS = [30, 90] as const;
 const CURRENCY_LABEL: Record<BillingCurrency, string> = { CNY: "人民币", USD: "美元" };
@@ -45,24 +52,20 @@ const CURRENCY_LABEL: Record<BillingCurrency, string> = { CNY: "人民币", USD:
 const kindLabel = (kind: RenewalKind) => t(kind === "phone" ? "号码" : KIND_LABEL[kind]);
 
 export function RenewalsWorkspace() {
-  const snapshot = useAppStore(
-    useShallow((s) => ({
-      servers: s.servers,
-      domains: s.domains,
-      services: s.services,
-      phoneNumbers: s.phoneNumbers,
-      aiAssets: s.aiAssets,
-      certs: s.certs,
-    })),
-  );
+  const model = useRenewalModel();
   const [withinDays, setWithinDays] = useState<(typeof WINDOWS)[number]>(30);
-  const summary = useMemo(() => spendSummary(snapshot), [snapshot]);
-  const today = useLocalDay();
-  const timeline = useMemo(
-    () => renewalTimeline(snapshot, { withinDays, now: new Date(today + "T12:00:00") }),
-    [snapshot, withinDays, today],
-  );
-  const due = timeline.filter((entry) => entry.days >= 0).length;
+  const summary = model.summary();
+  const timeline = model.timeline(withinDays);
+  const due = useMemo(() => timeline.filter((entry) => entry.days >= 0), [timeline]);
+  const [filter, setFilter] = useState(allRenewals);
+  const updateFilter = (next: RenewalFilter) => {
+    setFilter(
+      !next.query && next.date === "all" && next.kind === "all" && next.charge === "all"
+        ? allRenewals
+        : next,
+    );
+  };
+  const visible = useMemo(() => filterRenewals(timeline, filter), [timeline, filter]);
   const hydrated = useAppStore((state) => state.hydrated);
   const sectionId = useId();
   const forecastId = sectionId + "-forecast";
@@ -70,7 +73,7 @@ export function RenewalsWorkspace() {
   const timelineId = `${sectionId}-timeline`;
   const remindersId = `${sectionId}-reminders`;
   return (
-    <div className="overview-layout renewals-workspace page-stagger">
+    <div className="overview-layout renewals-workspace">
       <SpendHero summary={summary} due={due} withinDays={withinDays} />
       <nav className="renewals-section-links" aria-label={t("费用与续费版块")}>
         {(
@@ -97,9 +100,9 @@ export function RenewalsWorkspace() {
         ))}
       </nav>
       <div id={forecastId} tabIndex={-1}>
-        <ForecastPanel snapshot={snapshot} />
+        <ForecastPanel />
       </div>
-      <RenewalCalendar snapshot={snapshot} sectionId={calendarId} />
+      <RenewalCalendar sectionId={calendarId} />
       <RemindersSection sectionId={remindersId} />
       <PageSection
         id={timelineId}
@@ -142,8 +145,8 @@ export function RenewalsWorkspace() {
             <Button
               variant="outline"
               size="sm"
-              disabled={!timeline.length}
-              onClick={() => exportTimeline(timeline)}
+              disabled={!visible.length}
+              onClick={() => exportTimeline(visible)}
             >
               <CalendarArrowDown className="size-4" />
               {t("导出日历")}
@@ -151,8 +154,20 @@ export function RenewalsWorkspace() {
           </div>
         }
       >
-        <div className="timeline-surface">
-          <Timeline entries={timeline} />
+        <div className="space-y-3">
+          <TimelineFilters
+            filter={filter}
+            update={updateFilter}
+            total={timeline.length}
+            visible={visible.length}
+          />
+          <div className="timeline-surface">
+            <Timeline
+              key={JSON.stringify([withinDays, filter])}
+              entries={visible}
+              filtered={filter !== allRenewals}
+            />
+          </div>
         </div>
       </PageSection>
     </div>
@@ -165,8 +180,8 @@ function SpendHero({
   due,
   withinDays,
 }: {
-  summary: ReturnType<typeof spendSummary>;
-  due: number;
+  summary: SpendSummary;
+  due: RenewalEntry[];
   withinDays: number;
 }) {
   const usdToCny = useSettings((s) => s.usdToCny);
@@ -220,11 +235,13 @@ function SpendHero({
         )}
         <div className="hero-stat">
           <span className="hero-stat-label">{t("{0} 天内到期", withinDays)}</span>
-          <strong className="hero-stat-value">{due}</strong>
+          <strong className="hero-stat-value">{due.length}</strong>
           <span className="hero-stat-detail">
-            {summary.unpriced > 0
-              ? t("另有 {0} 项未填写费用", summary.unpriced)
-              : t("已包含全部填写了费用的资产")}
+            {t(
+              "{0} 项周期费 · {1} 项未填费用",
+              renewalCosts(due).priced,
+              due.filter((entry) => renewalCategory(entry) === "missing").length,
+            )}
           </span>
         </div>
         {currencies.length === 0 && (
@@ -297,39 +314,128 @@ function RateInput() {
   );
 }
 
-function Timeline({ entries }: { entries: RenewalEntry[] }) {
+function TimelineFilters({
+  filter,
+  update,
+  total,
+  visible,
+}: {
+  filter: RenewalFilter;
+  update: (value: RenewalFilter) => void;
+  total: number;
+  visible: number;
+}) {
+  return (
+    <>
+      <WorkspaceControls
+        search={
+          <WorkspaceSearch
+            label={t("按名称或到期日搜索")}
+            value={filter.query}
+            onChange={(query) => update({ ...filter, query })}
+          />
+        }
+        filters={
+          <>
+            <Select
+              className="w-auto text-meta"
+              aria-label={t("资产类型")}
+              value={filter.kind}
+              onValueChange={(kind) => update({ ...filter, kind: kind as RenewalFilter["kind"] })}
+              options={[
+                { value: "all", label: t("全部类型") },
+                ...(["server", "domain", "cert", "service", "ai", "phone"] as const).map(
+                  (kind) => ({ value: kind, label: kindLabel(kind) }),
+                ),
+              ]}
+            />
+            <Select
+              className="w-auto text-meta"
+              aria-label={t("到期状态")}
+              value={filter.date}
+              onValueChange={(date) => update({ ...filter, date: date as RenewalFilter["date"] })}
+              options={[
+                { value: "all", label: t("全部日期") },
+                { value: "overdue", label: t("已逾期") },
+                { value: "upcoming", label: t("今天及以后") },
+              ]}
+            />
+            <Select
+              className="w-auto text-meta"
+              aria-label={t("费用范围")}
+              value={filter.charge}
+              onValueChange={(charge) =>
+                update({ ...filter, charge: charge as RenewalFilter["charge"] })
+              }
+              options={[
+                { value: "all", label: t("全部费用") },
+                { value: "CNY", label: t("人民币周期费") },
+                { value: "USD", label: t("美元周期费") },
+                { value: "missing", label: t("未填费用") },
+                { value: "expiry", label: t("仅到期") },
+              ]}
+            />
+          </>
+        }
+        actions={
+          filter !== allRenewals && (
+            <Button size="sm" variant="ghost" onClick={() => update(allRenewals)}>
+              <X aria-hidden="true" />
+              {t("重置筛选")}
+            </Button>
+          )
+        }
+      />
+      <p className="text-meta text-muted" role="status">
+        {t("匹配 {0} / {1} 项", visible, total)} ·{" "}
+        {t("只导出筛选结果。合计只含月付和年付，卡片有效期不计费。")}
+      </p>
+    </>
+  );
+}
+
+function costText(entries: RenewalEntry[]) {
+  const costs = renewalCosts(entries);
+  return (["CNY", "USD"] as const)
+    .filter((currency) => entries.some((entry) => recurringCharge(entry)?.currency === currency))
+    .map((currency) => formatMoney(costs[currency], currency))
+    .join(" + ");
+}
+
+function Timeline({ entries, filtered }: { entries: RenewalEntry[]; filtered: boolean }) {
   if (!entries.length)
     return (
       <div className="workspace-empty">
         <CalendarClock className="mx-auto mb-3 size-6" />
-        {t("这段时间没有到期的资产。")}
+        {filtered ? t("没有匹配的资产，请调整筛选条件。") : t("这段时间没有到期的资产。")}
       </div>
     );
-  const groups = groupByMonth(entries);
-  const due = dueTotals(entries.filter((entry) => entry.days >= 0));
-  const dueText = (["CNY", "USD"] as const)
-    .filter((currency) => due[currency] > 0)
-    .map((currency) => formatMoney(due[currency], currency))
-    .join(" + ");
+  const dueText = costText(entries.filter((entry) => entry.days >= 0));
+  const overdueText = costText(entries.filter((entry) => entry.days < 0));
   return (
     <div>
-      {dueText && (
-        <p className="border-b border-line px-5 py-3 text-sm text-muted">
-          {t("即将到期项目的续费金额合计：{0}", dueText)}
+      {(dueText || overdueText) && (
+        <p className="flex flex-wrap gap-x-6 gap-y-2 border-b border-line px-5 py-3 text-sm text-muted">
+          {dueText && <span>{t("即将到期项目的续费金额合计：{0}", dueText)}</span>}
+          {overdueText && <span className="text-crit">{t("已逾期项目合计 {0}", overdueText)}</span>}
         </p>
       )}
-      {groups.map(({ label, items }) => (
-        <div key={label}>
-          <h3 className="bg-canvas px-5 py-2 text-xs font-medium text-muted">{label}</h3>
-          <ul className="divide-y divide-line">
-            {items.map((entry) => (
-              <li key={entry.key}>
-                <TimelineRow entry={entry} />
-              </li>
-            ))}
-          </ul>
-        </div>
-      ))}
+      <PagedItems items={entries} size={30} label={t("到期时间线")}>
+        {(page) =>
+          groupByMonth(page).map(({ label, items }) => (
+            <div key={label}>
+              <h3 className="bg-canvas px-5 py-2 text-xs font-medium text-muted">{label}</h3>
+              <ul className="divide-y divide-line">
+                {items.map((entry) => (
+                  <li key={entry.key}>
+                    <TimelineRow entry={entry} />
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))
+        }
+      </PagedItems>
     </div>
   );
 }
@@ -356,15 +462,17 @@ function TimelineRow({ entry, projected = false }: { entry: RenewalEntry; projec
           });
         }}
       >
-        <span className="date-block" aria-label={entry.date}>
-          <span className="date-block-month">{entry.date.slice(5, 7)}</span>
-          <span className="date-block-day">{entry.date.slice(8, 10)}</span>
-        </span>
+        <DateTile date={entry.date} />
         <span className="min-w-0 flex-1">
           <span className="block truncate text-sm font-semibold">{entry.name}</span>
           <span className="mt-1 block truncate text-sm text-muted">
             {kindLabel(entry.kind)}
-            {entry.billing ? ` · ${formatBilling(entry.billing)}` : ""}
+            {" · "}
+            {renewalCategory(entry) === "expiry"
+              ? t("仅到期")
+              : entry.billing
+                ? formatBilling(entry.billing)
+                : t("未填费用")}
             {entry.kind === "server" &&
               !projected &&
               ` · ${expiryReminderLabel(entry.expiryReminderDays)}`}
@@ -412,44 +520,33 @@ function monthGrid(month: string) {
  * 续费日历：月视图里每天列出到期和按周期推算的续费，右侧是所选日期的事项。
  * 周一开头，固定 6 行，切换月份时整页从切换方向滑入。
  */
-function RenewalCalendar({
-  snapshot,
-  sectionId,
-}: {
-  snapshot: Parameters<typeof renewalCalendar>[0];
-  sectionId: string;
-}) {
-  const today = useLocalDay();
+function RenewalCalendar({ sectionId }: { sectionId: string }) {
+  const model = useRenewalModel();
+  const today = model.today;
   const [month, setMonth] = useState(() => today.slice(0, 7));
   const [selected, setSelected] = useState(today);
   const [direction, setDirection] = useState<"next" | "prev">("next");
   const [year, monthIndex] = month.split("-").map(Number);
   const first = new Date(year, monthIndex - 1, 1);
   const days = useMemo(() => monthGrid(month), [month]);
-  const entries = useMemo(
-    () =>
-      renewalCalendar(snapshot, {
-        from: days[0],
-        to: days[41],
-        now: new Date(today + "T12:00:00"),
-      }),
-    [snapshot, days, today],
-  );
+  const entries = useMemo(() => model.calendar(days[0], days[41]), [model, days]);
   const byDay = new Map<string, CalendarEntry[]>();
-  for (const entry of entries) byDay.set(entry.date, [...(byDay.get(entry.date) ?? []), entry]);
+  for (const entry of entries) {
+    const bucket = byDay.get(entry.date);
+    if (bucket) bucket.push(entry);
+    else byDay.set(entry.date, [entry]);
+  }
   const inMonth = entries.filter((entry) => entry.date.startsWith(month));
-  const monthDue = dueTotals(inMonth);
-  const monthText = (["CNY", "USD"] as const)
-    .filter((currency) => monthDue[currency] > 0)
-    .map((currency) => formatMoney(monthDue[currency], currency))
-    .join(" + ");
+  const monthText = costText(inMonth);
+  const monthDue = renewalCosts(inMonth);
   const weekdays = Array.from({ length: 7 }, (_, i) =>
     new Intl.DateTimeFormat(intlLocale(), { weekday: "narrow" }).format(new Date(2024, 0, 1 + i)),
   );
-  const shift = (delta: number) => {
+  const shift = (delta: number, day?: string) => {
     const next = new Date(year, monthIndex - 1 + delta, 1);
     setDirection(delta > 0 ? "next" : "prev");
     setMonth(dayKey(next).slice(0, 7));
+    setSelected(day ?? addMonths(selected, delta));
   };
   const goToday = () => {
     setDirection(today.slice(0, 7) < month ? "prev" : "next");
@@ -466,7 +563,12 @@ function RenewalCalendar({
       title={t("续费日历")}
       description={
         monthText
-          ? t("本月 {0} 项续费，合计 {1}。", inMonth.length, monthText)
+          ? t(
+              "本月有 {0} 项周期费用，其中 {1} 项按周期推算，合计 {2}。",
+              monthDue.priced,
+              monthDue.projected,
+              monthText,
+            )
           : t("到期日与按月付、年付推算的续费日；点日期查看当天事项。")
       }
       aria-label={t("续费日历")}
@@ -522,10 +624,10 @@ function RenewalCalendar({
                   data-today={day === today}
                   aria-pressed={day === selected}
                   data-tone={overdue ? "overdue" : soon ? "soon" : undefined}
-                  aria-label={items.length ? t("{0}，{1} 项续费", day, items.length) : day}
+                  aria-label={items.length ? t("{0}，{1} 项到期或续费", day, items.length) : day}
                   onClick={() => {
-                    setSelected(day);
-                    if (!day.startsWith(month)) shift(day < month ? -1 : 1);
+                    if (!day.startsWith(month)) shift(day < month ? -1 : 1, day);
+                    else setSelected(day);
                   }}
                 >
                   <span className="calendar-day-number">{Number(day.slice(8))}</span>
@@ -570,13 +672,17 @@ function RenewalCalendar({
             </span>
           </header>
           {agenda.length ? (
-            <ul key={selected} className="calendar-agenda-list">
-              {agenda.map((entry) => (
-                <li key={entry.key}>
-                  <TimelineRow entry={entry} projected={entry.projected} />
-                </li>
-              ))}
-            </ul>
+            <PagedItems key={selected} items={agenda} size={10} label={t("所选日期")}>
+              {(page) => (
+                <ul className="calendar-agenda-list">
+                  {page.map((entry) => (
+                    <li key={entry.key}>
+                      <TimelineRow entry={entry} projected={entry.projected} />
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </PagedItems>
           ) : (
             <p key={selected} className="calendar-agenda-empty">
               <CalendarCheck2 aria-hidden="true" />
@@ -608,8 +714,12 @@ function exportTimeline(entries: RenewalEntry[]) {
   const items = entries.map((entry) => ({
     id: `renewal:${entry.key}`,
     date: entry.date,
-    title: t("续费：{0}", entry.name),
-    detail: [kindLabel(entry.kind), entry.billing && formatBilling(entry.billing)]
+    title:
+      renewalCategory(entry) === "expiry" ? t("到期：{0}", entry.name) : t("续费：{0}", entry.name),
+    detail: [
+      kindLabel(entry.kind),
+      recurringCharge(entry) && entry.billing && formatBilling(entry.billing),
+    ]
       .filter(Boolean)
       .join(" · "),
   }));

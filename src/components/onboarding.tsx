@@ -1,5 +1,5 @@
 import { hostBridge } from "@/lib/web-bridge";
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { UserRound, KeyRound } from "lucide-react";
 import { desktop } from "@/lib/desktop";
 import { useProfile } from "@/lib/profile";
@@ -9,8 +9,11 @@ import { initialWorkspaceName } from "@/lib/composer-draft.mjs";
 import { Button } from "./ui/button";
 import { Field, Input } from "./ui/input";
 import { LogoMark } from "./logo";
-import { ImagePicker } from "./image-picker";
-import { PrimaryIdentityPanel } from "./primary-identity-panel";
+
+const ImagePicker = lazy(() => import("./image-picker").then((m) => ({ default: m.ImagePicker })));
+const PrimaryIdentityPanel = lazy(() =>
+  import("./primary-identity-panel").then((m) => ({ default: m.PrimaryIdentityPanel })),
+);
 
 export function ProfileForm({ initial = false }: { initial?: boolean }) {
   const profile = useProfile((s) => s.profile);
@@ -196,10 +199,10 @@ export function Onboarding() {
           <Button onClick={() => void refresh()}>{t("重试")}</Button>
         </>
       ) : profile ? (
-        <>
+        <Suspense fallback={<p role="status">{t("加载中…")}</p>}>
           <PrimaryIdentityPanel initial />
           <ProfileForm initial />
-        </>
+        </Suspense>
       ) : (
         <p>{t("加载中…")}</p>
       )}

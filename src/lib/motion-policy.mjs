@@ -25,11 +25,17 @@ export function motionPreset(mode, kind = "panel") {
         : full
           ? kind === "step"
             ? { opacity: 0, x: -8 }
-            : { opacity: 0, y: kind === "view" ? 8 : 14 }
+            : kind === "view"
+              ? { opacity: 0.72, y: 4 }
+              : { opacity: 0, y: 14 }
           : { opacity: 0 },
     animate: full ? { opacity: 1, x: 0, y: 0 } : { opacity: 1 },
     transition: full
-      ? { type: "spring", duration: kind === "step" ? 0.24 : 0.3, bounce: 0 }
-      : { duration: mode === "off" ? 0 : 0.12 },
+      ? {
+          type: "spring",
+          duration: kind === "view" ? 0.18 : kind === "step" ? 0.24 : 0.3,
+          bounce: 0,
+        }
+      : { duration: mode === "off" ? 0 : kind === "view" ? 0.08 : 0.12 },
   };
 }

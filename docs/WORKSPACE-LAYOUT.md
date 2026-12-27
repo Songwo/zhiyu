@@ -21,6 +21,8 @@ node scripts/workspace-layout-integration.mjs
 
 Web 部分读取真实 `dist-web` 构建，因此运行前需要 `npm run web:build`。桌面样式地址可使用正常开发服务或生产产物预览；本机不能占用 8080。设置 `WORKSPACE_LAYOUT_MODE=desktop` 或 `web` 可单独运行某一端。
 
+验证 [Next.js 入口](NEXT-WORKSPACE.md) 时，先运行 `npm run web:next:build`，再在上面脚本所在的 PowerShell 窗口设置 `$env:WORKSPACE_LAYOUT_NEXT = "1"` 并执行脚本。此时 Web 部分使用 Next.js 产物。清除该环境变量即可切回 Vite。
+
 验收覆盖 216 个场景：18 个导航页、Web 主机监控、详情与设置、主导航展开/收起、2048/1440/1024/390px，以及 125%/150% 缩放。检查工作区两侧边距、右栏宽度与贴边、内侧栏边界和横向溢出。旧产物在 2048px 下实测出现左右各 310px 的空列，回归先复现失败，修复产物通过。文档滚动和 Web AI 底部操作区的既有回归另行运行。
 
 截图、测量结果和合成预览资料写入忽略的 `screenshots/`。`WORKSPACE_LAYOUT_PREPARE_ONLY=1` 仅准备合成资料后退出，可用于独立本机预览。

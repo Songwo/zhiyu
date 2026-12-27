@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { useShallow } from "zustand/react/shallow";
-import { useAppStore, type AppState } from "./store";
+import { useAppStore } from "./store";
 import { useDocuments } from "./documents";
-import { assetRows } from "./asset-view";
+import { assetRows, selectResourceSnapshot } from "./asset-view";
 import {
   confirmedRelations,
   resourceRows,
@@ -22,25 +22,14 @@ export const resourceKindLabel = (ref: ResourceRef & { typeLabel?: string }) =>
         ? "自建节点"
         : KIND_LABEL[ref.kind]);
 
-export const selectResourceSnapshot = (state: AppState) => ({
-  servers: state.servers,
-  domains: state.domains,
-  mailboxes: state.mailboxes,
-  aiAssets: state.aiAssets,
-  secrets: state.secrets,
-  certs: state.certs,
-  services: state.services,
-  assetTypes: state.assetTypes,
-  phoneNumbers: state.phoneNumbers,
-});
-
-export function useResourceInventory() {
+export function useResourceInventory(enabled = true) {
   const snapshot = useAppStore(useShallow(selectResourceSnapshot));
   const links = useAppStore((state) => state.links);
   const documents = useDocuments((state) => state.list);
   const loaded = useDocuments((state) => state.loaded);
   const [error, setError] = useState("");
   useEffect(() => {
+    if (!enabled) return;
     let alive = true;
     void useDocuments
       .getState()
@@ -51,14 +40,14 @@ export function useResourceInventory() {
     return () => {
       alive = false;
     };
-  }, []);
+  }, [enabled]);
   const resources = useMemo(
-    () => resourceRows(assetRows(snapshot), documents, snapshot),
-    [snapshot, documents],
+    () => (enabled ? resourceRows(assetRows(snapshot), documents, snapshot) : []),
+    [enabled, snapshot, documents],
   );
   const relations = useMemo(
-    () => confirmedRelations(resources, links, documents),
-    [resources, links, documents],
+    () => (enabled ? confirmedRelations(resources, links, documents) : []),
+    [enabled, resources, links, documents],
   );
   return { resources, relations, loaded, error };
 }

@@ -16,7 +16,8 @@ import type { Server } from "@/lib/types";
 import { cn, relativeTime } from "@/lib/utils";
 import { RefreshOneButton } from "./refresh-button";
 import { Button } from "./ui/button";
-import { ContainerAlertSettings, changeContainerAlerts } from "./container-alert-settings";
+import { changeContainerAlerts } from "@/lib/change-container-alerts";
+import { ContainerAlertSettings } from "./container-alert-settings";
 
 const SCOPE_LABEL = { public: "对外", private: "内网", local: "仅本机" } as const;
 const STATE_LABEL: Record<string, string> = {
@@ -43,7 +44,7 @@ function issueText(issue: ContainerIssue) {
   }
 }
 
-export function checkText(check: EndpointCheck): { ok: boolean | null; text: string } {
+function checkText(check: EndpointCheck): { ok: boolean | null; text: string } {
   switch (check.kind) {
     case "server-missing":
       return { ok: null, text: t("绑定的主机已不存在") };

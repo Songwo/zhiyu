@@ -115,11 +115,9 @@ export function DomainsCloudflareEntry() {
   return (
     <>
       {connections.length === 0 ? (
-        <div className="integration-entry">
-          <Cloud className="size-5 shrink-0 text-muted" />
+        <div className="integration-entry integration-domain-connect">
           <div className="min-w-0 flex-1">
-            <h2 className="font-medium text-meta">{t("连接 Cloudflare")}</h2>
-            <p className="mt-1 text-2xs text-muted">
+            <p className="text-meta text-muted">
               {t(
                 "填入 API Token，自动读取账户下的全部域名与到期时间，并可在这里直接修改 DNS 记录。",
               )}

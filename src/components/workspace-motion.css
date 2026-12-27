@@ -10,6 +10,40 @@
   animation: none;
 }
 
+.workspace-pending {
+  margin: 16px;
+  border-radius: var(--radius-lg);
+  background: var(--color-card);
+  box-shadow: var(--shadow-card);
+  padding: 18px;
+}
+.workspace-pending > div {
+  display: grid;
+  gap: 14px;
+}
+.workspace-pending i {
+  border-radius: 4px;
+  height: 12px;
+  background: var(--color-surface-subtle);
+}
+.workspace-pending i:first-child {
+  width: 42%;
+}
+.workspace-pending i:last-child {
+  width: 68%;
+}
+:root[data-motion-mode="full"] .workspace-pending {
+  animation: show-workspace-pending 100ms ease-out 80ms backwards;
+}
+@keyframes show-workspace-pending {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
 /* 老界面和 Motion 共用偏好；不能把翻到背面的卡片强制转回正面。 */
 :root[data-motion-mode="reduced"] *,
 :root[data-motion-mode="reduced"] *::before,

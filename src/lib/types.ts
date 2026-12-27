@@ -39,6 +39,8 @@ export interface Billing {
   amount: number;
   currency: BillingCurrency;
   cycle: BillingCycle;
+  /** 短月截断时保留原扣费日，如 1 月 31 日续到 2 月末。 */
+  cycleDay?: number;
 }
 
 export interface ServiceAsset extends Taggable {
@@ -248,6 +250,7 @@ export interface AiAsset extends Taggable {
   plan: string;
   keyHint: string;
   monthlyUsd: number;
+  cycleDay?: number;
   usagePct: number;
   renewsAt: string;
   status: Status;
@@ -284,9 +287,21 @@ export interface Certificate extends ProbeMeta, Taggable {
   protocol?: string;
 }
 
+export interface RenewalChange {
+  kind: "server" | "service" | "domain" | "ai" | "phone";
+  assetId: string;
+  previous: string;
+  next: string;
+  cycleDay?: number;
+  cycle: "month" | "year";
+  domainStatus?: { before: Status; after: Status; probedAt?: string };
+}
+
 export interface ActivityItem {
-  renewal?: { id: string; amount: number; currency: BillingCurrency };
+  renewal?: { id: string; amount: number; currency: BillingCurrency; change?: RenewalChange };
   incident?: "warning" | "offline" | "recovered";
+  /** Older activity records only have the message. Do not infer identity from that text. */
+  incidentAssetId?: string;
   id: string;
   at: string;
   text: string;

@@ -1,71 +1,75 @@
-import { isWeb } from "@/lib/web";
 import "./compact-workspace.css";
 import { m } from "motion/react";
 import { useMotionPreset } from "@/lib/motion";
-import { hasServerMetrics, hasServerObservation } from "@/lib/server-observation.mjs";
-import { subscriptionCost } from "@/lib/subscription-cost";
-const DocumentsWorkspace = lazy(() =>
-  import("./documents-workspace").then((m) => ({ default: m.DocumentsWorkspace })),
-);
-const PhoneWorkspace = lazy(() =>
-  import("./phone-workspace").then((module) => ({ default: module.PhoneWorkspace })),
-);
-const RenewalsWorkspace = lazy(() =>
-  import("./renewals-workspace").then((m) => ({ default: m.RenewalsWorkspace })),
-);
-const HostMonitorView = lazy(() =>
-  import("./host-monitor").then((m) => ({ default: m.HostMonitorView })),
-);
-const UsageWorkspace = lazy(() =>
-  import("./usage-workspace").then((m) => ({ default: m.UsageWorkspace })),
-);
-import { lazy, Suspense, useMemo, useState, type ReactNode } from "react";
-import { useShallow } from "zustand/react/shallow";
-import { SquareTerminal, X, LayoutGrid, Table2, Network, Plus } from "lucide-react";
-const AssetWorkspace = lazy(() =>
-  import("./asset-workspace").then((module) => ({ default: module.AssetWorkspace })),
-);
+import {
+  DocumentsWorkspace,
+  PhoneWorkspace,
+  RenewalsWorkspace,
+  HostMonitorView,
+  UsageWorkspace,
+  AssetListCards,
+  AssetWorkspace,
+  DomainsCloudflareEntry,
+  MailWorkspace,
+  VaultWorkspace,
+  AgentView,
+  GlobalNodesHub,
+  ManagedCardsWorkspace,
+  PagePlaceholder,
+} from "./workspace-pages";
+import { Suspense, useId, useState, type ReactNode } from "react";
+import { SlidersHorizontal, X, LayoutGrid, Table2, Network, Plus } from "lucide-react";
 import { IntegrationsEntry } from "./integrations/entry";
-const DomainsCloudflareEntry = lazy(() =>
-  import("./integrations/domain-cloudflare").then((m) => ({ default: m.DomainsCloudflareEntry })),
-);
-import { ServiceCard } from "./service-card";
 import { AssetTypeManagerButton } from "./asset-type-manager";
 import { Overview } from "./overview";
 import { NAV_ALL as NAV } from "./web-nav";
 import { AssetOrganizer } from "./asset-organizer";
-const MailWorkspace = lazy(() =>
-  import("./mail-workspace").then((module) => ({ default: module.MailWorkspace })),
-);
-const VaultWorkspace = lazy(() =>
-  import("./vault-workspace").then((module) => ({ default: module.VaultWorkspace })),
-);
+import { SavedFilterMenu, SavedFilterStrip } from "./saved-filter-menu";
+import { supportsSavedFilters } from "@/lib/saved-filters";
 import { useSettings } from "@/lib/settings";
-import { AiCard, CertCard, DomainCard, MailCard, SecretCard, ServerCard } from "./asset-card";
-const AgentView = lazy(() =>
-  import("./agent-view").then((module) => ({ default: module.AgentView })),
-);
-import { GroupHeading, TagFilter } from "./tag-bar";
+import { TagFilter } from "./tag-bar";
 import { RefreshAllButton } from "./refresh-button";
 import { Button } from "./ui/button";
+import { Select } from "./ui/input";
 import { WorkspaceControls, WorkspaceHeader, WorkspaceSearch } from "./ui/workspace-layout";
-import { CountUp } from "./ui/time-ago";
-import { isDesktop } from "@/lib/desktop";
-import { useLive } from "@/lib/live";
-const GlobalNodesHub = lazy(() =>
-  import("./ui/global-nodes-hub").then((m) => ({ default: m.GlobalNodesHub })),
-);
 import { type ProbeKind } from "@/lib/probes";
-import { attentionOf, dotClass, KIND_LABEL } from "@/lib/status";
-import { useAppStore } from "@/lib/store";
-import { groupByTag, matchesTags, tagIndex, tagsOf } from "@/lib/tags";
-import type { AssetKind, Status, Taggable, ViewId } from "@/lib/types";
-import { cn, formatUsd } from "@/lib/utils";
+import { useAttention } from "@/lib/use-attention";
+import { emptyAssetFilters, useAppStore } from "@/lib/store";
+import { AssetListingContext, useListingData, useMatchedCount } from "@/lib/use-asset-listing";
+import { VIEW_ASSET_KIND, type AssetExpiry } from "@/lib/asset-view";
+import { tagIndex } from "@/lib/tags";
+import type { ViewId } from "@/lib/types";
+import { cn } from "@/lib/utils";
 import { t } from "@/lib/i18n";
 import { CREATE_LABELS } from "@/lib/create-asset";
-const ManagedCardsWorkspace = lazy(() =>
-  import("./managed-cards").then((m) => ({ default: m.ManagedCardsWorkspace })),
-);
+
+function ListingProvider({ graph, children }: { graph: boolean; children: ReactNode }) {
+  const listing = useListingData(graph);
+  return <AssetListingContext.Provider value={listing}>{children}</AssetListingContext.Provider>;
+}
+
+export function AssetListingScope({
+  view,
+  graph,
+  children,
+}: {
+  view: ViewId;
+  graph: boolean;
+  children: ReactNode;
+}) {
+  if (
+    view === "mail" ||
+    (!VIEW_ASSET_KIND[view] && !["tags", "relations", "terminal"].includes(view))
+  )
+    return children;
+  return (
+    <ListingProvider
+      graph={view === "relations" || (graph && view !== "terminal" && view !== "vault")}
+    >
+      {children}
+    </ListingProvider>
+  );
+}
 
 export function MainView() {
   const view = useAppStore((s) => s.view);
@@ -82,14 +86,9 @@ export function MainView() {
       {view === "overview" ? (
         <Overview />
       ) : (
-        <Suspense
-          fallback={
-            <div className="p-6 text-sm text-muted" role="status">
-              {t("正在加载…")}
-            </div>
-          }
-        >
+        <Suspense fallback={<PagePlaceholder />}>
           {view === "services" && <IntegrationsEntry />}
+          {view === "services" && <ServiceTypeBar />}
           {view === "domains" && (
             <Suspense fallback={null}>
               <DomainsCloudflareEntry />
@@ -130,24 +129,18 @@ function ViewBody() {
       return <RenewalsWorkspace />;
     case "nodes":
       return <NodesView />;
-    case "servers":
-      return <ServersView />;
-    case "services":
-      return <ServicesView />;
-    case "domains":
-      return <DomainsView />;
-    case "ai":
-      return <AiView />;
     case "vault":
       return <VaultWorkspace />;
-    case "certs":
-      return <CertsView />;
-    case "tags":
-      return <TagsView />;
     case "agent":
       return <AgentView />;
+    case "servers":
+    case "services":
+    case "domains":
+    case "ai":
+    case "certs":
+    case "tags":
     case "terminal":
-      return <TerminalView />;
+      return <AssetListCards view={view} />;
     case "host":
       return <HostMonitorView />;
   }
@@ -247,14 +240,21 @@ function PageMeta({ view }: { view: ViewId }) {
         return 0;
     }
   });
-  const counts = useAppStore(useShallow(attentionOf));
+  const counts = useAttention();
   const pending = counts[BADGE_KEY[view]];
+  const matches = useMatchedCount();
+  const showMatches =
+    view !== "tags" && view !== "vault" && matches !== undefined && matches !== total;
   const parts = [
-    view === "tags" ? t("{0} 个标签", total) : t("共 {0} 项", total),
+    view === "tags"
+      ? t("{0} 个标签", total)
+      : showMatches
+        ? t("匹配 {0} / {1} 项", matches, total)
+        : t("共 {0} 项", total),
     ...(pending > 0 && view !== "tags" ? [t("{0} 项需要留意", pending)] : []),
   ];
   return (
-    <p className="page-meta">
+    <p className="page-meta" aria-live="polite">
       {parts.map((part, index) => (
         <span key={index} className={index === 1 && pending > 0 ? "page-meta-warn" : undefined}>
           {part}
@@ -269,21 +269,54 @@ function ListHeader({ view }: { view: ViewId }) {
   const setFilter = useAppStore((s) => s.setFilter);
   const query = useAppStore((s) => s.query);
   const setQuery = useAppStore((s) => s.setQuery);
-  const tagCount = useAppStore((s) => s.tagFilter.length);
-  const clearTags = useAppStore((s) => s.clearTags);
+  const [tools, setTools] = useState(false);
+  const toolsId = useId();
+  const tags = useAppStore((s) => s.tagFilter);
+  const tagCount = tags.length;
+  const expiry = useAppStore((s) => s.expiryFilter);
+  const serviceType = useAppStore((s) => s.serviceTypeFilter);
   const title = TITLE[view] || { all: "全部", attention: "需处理" };
   const layout = useSettings((s) => s.assetLayout);
   const setLayout = useSettings((s) => s.setAssetLayout);
   const hydrated = useAppStore((s) => s.hydrated);
-  const pending = useAppStore((s) => attentionOf(s)[BADGE_KEY[view]]);
+  const pending = useAttention()[BADGE_KEY[view]];
   const shownLayout = hydrated ? layout : "cards";
   const collection = view === "mail" || view === "vault";
   const canGroup = !collection && view !== "tags";
+  const filtered =
+    tagCount > 0 || filter !== "all" || query !== "" || expiry !== "all" || !!serviceType;
 
   return (
-    <div className="asset-list-toolbar">
+    <div
+      className="asset-list-toolbar"
+      data-tools={supportsSavedFilters(view) ? (tools ? "open" : "closed") : undefined}
+    >
       <WorkspaceControls
-        search={<WorkspaceSearch label={t("筛选当前列表")} value={query} onChange={setQuery} />}
+        actionsId={toolsId}
+        search={
+          <>
+            <WorkspaceSearch
+              label={t("筛选当前列表")}
+              placeholder={collection ? t("筛选当前列表") : t("搜索当前列表，空格分词")}
+              value={query}
+              onChange={setQuery}
+            />
+            {supportsSavedFilters(view) && (
+              <Button
+                size="sm"
+                variant="outline"
+                className="list-tools-toggle"
+                aria-expanded={tools}
+                aria-controls={toolsId}
+                aria-label={t("列表工具")}
+                onClick={() => setTools((v) => !v)}
+              >
+                <SlidersHorizontal aria-hidden="true" />
+                <span>{t("工具")}</span>
+              </Button>
+            )}
+          </>
+        }
         filters={
           <>
             <div className="segmented" role="group" aria-label={t("筛选")}>
@@ -305,11 +338,42 @@ function ListHeader({ view }: { view: ViewId }) {
                 {pending > 0 && <span className="segmented-count">{pending}</span>}
               </button>
             </div>
+            {canGroup && (
+              <Select
+                aria-label={t("按到期时间筛选")}
+                className="min-h-9 w-auto gap-1 px-3 py-1 text-meta"
+                value={expiry}
+                onValueChange={(value) =>
+                  useAppStore.setState({ expiryFilter: value as AssetExpiry })
+                }
+                options={[
+                  { value: "all", label: t("全部日期") },
+                  { value: "overdue", label: t("已逾期") },
+                  { value: "week", label: t("7 天内") },
+                  { value: "month", label: t("30 天内") },
+                  { value: "missing", label: t("未填到期日") },
+                ]}
+              />
+            )}
             <TagFilter canGroup={canGroup} />
+            {filtered && (
+              <Button
+                className="workspace-reset"
+                variant="ghost"
+                size="sm"
+                onClick={() => useAppStore.setState(emptyAssetFilters)}
+                aria-label={t("重置筛选")}
+                title={t("重置筛选")}
+              >
+                <X aria-hidden="true" />
+                <span>{t("重置筛选")}</span>
+              </Button>
+            )}
           </>
         }
         actions={
           <>
+            {supportsSavedFilters(view) && <SavedFilterMenu view={view} />}
             <RefreshAllButton kind={PROBE_KIND[view]} />
             {!collection && (
               <div className="segmented segmented-icons" role="group" aria-label={t("显示方式")}>
@@ -338,22 +402,22 @@ function ListHeader({ view }: { view: ViewId }) {
           </>
         }
       />
-      {(tagCount > 0 || filter !== "all") && (
-        <div className="workspace-filter-state">
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => {
-              setFilter("all");
-              setQuery("");
-              clearTags();
-            }}
-          >
-            <X aria-hidden="true" />
-            {t("重置筛选")}
-          </Button>
+      {supportsSavedFilters(view) && tagCount > 0 && (
+        <div className="asset-mobile-tags">
+          {tags.map((tag) => (
+            <button
+              type="button"
+              key={tag}
+              aria-label={t("移除标签筛选「{0}」", tag)}
+              onClick={() => useAppStore.getState().toggleTag(tag)}
+            >
+              <span>{tag}</span>
+              <X className="size-3.5 shrink-0" aria-hidden="true" />
+            </button>
+          ))}
         </div>
       )}
+      {supportsSavedFilters(view) && <SavedFilterStrip view={view} />}
     </div>
   );
 }
@@ -382,7 +446,7 @@ const PROBE_KIND: Record<ViewId, ProbeKind | null> = {
   host: null,
 };
 
-const BADGE_KEY: Record<ViewId, keyof ReturnType<typeof attentionOf>> = {
+const BADGE_KEY: Record<ViewId, keyof ReturnType<typeof useAttention>> = {
   cards: "services",
   esims: "services",
   relations: "total",
@@ -410,446 +474,36 @@ const TITLE: Record<string, { all: string; attention: string }> = {
   nodes: { all: "全部自建节点", attention: "需处理" },
   services: { all: "全部服务", attention: "需处理" },
   servers: { all: "全部主机", attention: "异常" },
-  domains: { all: "全部域名", attention: "即将到期" },
+  domains: { all: "全部域名", attention: "需处理" },
   mail: { all: "全部邮箱", attention: "需处理" },
   ai: { all: "全部订阅", attention: "用量告警" },
   vault: { all: "全部密钥", attention: "待轮换" },
-  certs: { all: "全部证书", attention: "即将到期" },
+  certs: { all: "全部证书", attention: "需处理" },
   tags: { all: "全部分组", attention: "需处理" },
   agent: { all: "问答", attention: "需处理" },
   terminal: { all: "会话", attention: "离线主机" },
 };
 
-function match(q: string, ...parts: Array<string | number | undefined>) {
-  if (!q.trim()) return true;
-  const n = q.toLowerCase();
-  return parts.some((p) =>
-    String(p ?? "")
-      .toLowerCase()
-      .includes(n),
-  );
-}
-
-function Empty({ text }: { text: string }) {
-  return (
-    <div className="rounded-xl bg-card px-6 py-16 text-center shadow-card">
-      <p className="text-meta text-muted">{text}</p>
-    </div>
-  );
-}
-
-const GRID = "asset-card-grid";
-
-/**
- * One list, two layouts.
- *
- * Flat is a plain grid. Grouped splits into one section per tag — an asset with
- * three tags shows up in all three, because tags are labels rather than
- * folders, and anything untagged collects in a trailing section.
- */
-function AssetList<T extends { id: string } & Partial<Taggable>>({
-  items,
-  empty,
-  render,
-}: {
-  items: T[];
-  empty: string;
-  render: (item: T) => ReactNode;
-}) {
-  const grouped = useAppStore((s) => s.groupByTag);
-
-  if (items.length === 0) {
-    return (
-      <div className="mx-4 mt-4">
-        <Empty text={empty} />
-      </div>
-    );
-  }
-
-  if (!grouped) {
-    return <div className={cn("stagger-in mx-4 mt-4 pb-24", GRID)}>{items.map(render)}</div>;
-  }
-
-  return (
-    <div className="mx-4 mt-4 space-y-6 pb-24">
-      {groupByTag(items).map((group) => (
-        <section key={group.tag} className={cn("stagger-in", GRID)}>
-          <GroupHeading label={group.label} count={group.items.length} />
-          {group.items.map(render)}
-        </section>
-      ))}
-    </div>
-  );
-}
-
-/** Shared narrowing: attention tab, tag selection, then the text filter. */
-function useListFilter<T extends { status: Status } & Partial<Taggable>>(
-  list: T[],
-  text: (item: T) => Array<string | number | undefined>,
-): T[] {
-  const filter = useAppStore((s) => s.filter);
-  const query = useAppStore((s) => s.query);
-  const tagFilter = useAppStore((s) => s.tagFilter);
-  return list.filter((item) => {
-    if (
-      filter === "attention" &&
-      (item.status === "online" || ("lastSeen" in item && !hasServerObservation(item)))
-    )
-      return false;
-    if (!matchesTags(item, tagFilter)) return false;
-    return match(query, ...text(item));
-  });
-}
-
-function ServersView() {
-  const list = useAppStore((s) => s.servers);
-  const items = useListFilter(list, (s) => [
-    s.name,
-    s.label,
-    s.host,
-    s.os,
-    s.region,
-    tagsOf(s).join(" "),
-  ]);
-  return (
-    <AssetList
-      items={items}
-      empty={t("没有匹配的服务器。点击「添加服务器」录入一台。")}
-      render={(s) => <ServerCard key={s.id} data={s} />}
-    />
-  );
-}
-
-function ServicesView() {
-  const list = useAppStore((s) => s.services);
+function ServiceTypeBar() {
   const types = useAppStore((s) => s.assetTypes);
-  const [typeFilter, setTypeFilter] = useState("all");
-  // 删掉正在筛选的类型后回到全部。
-  const activeType = types.some((type) => type.id === typeFilter) ? typeFilter : "all";
-  const byType = useMemo(
-    () => (activeType === "all" ? list : list.filter((s) => s.typeId === activeType)),
-    [list, activeType],
-  );
-  const items = useListFilter(byType, (s) => [
-    s.name,
-    s.category,
-    s.url,
-    s.provider,
-    types.find((type) => type.id === s.typeId)?.name ?? "",
-    Object.values(s.fields ?? {}).join(" "),
-    tagsOf(s).join(" "),
-  ]);
+  const activeType = useAppStore((s) => s.serviceTypeFilter);
   return (
-    <>
-      <div className="service-type-bar mx-4 mt-4">
-        {types.length > 0 && (
-          <div className="service-type-chips" role="group" aria-label={t("按资产类型筛选")}>
-            {[{ id: "all", name: t("全部类型") }, ...types].map((type) => (
-              <button
-                key={type.id}
-                type="button"
-                aria-pressed={activeType === type.id}
-                onClick={() => setTypeFilter(type.id)}
-              >
-                {type.name}
-              </button>
-            ))}
-          </div>
-        )}
-        <AssetTypeManagerButton />
-      </div>
-      <AssetList
-        items={items}
-        empty={t("没有匹配的服务。点击「添加服务」记录 Workers、博客或自建服务。")}
-        render={(s) => <ServiceCard key={s.id} data={s} />}
-      />
-    </>
-  );
-}
-
-function DomainsView() {
-  const list = useAppStore((s) => s.domains);
-  const items = useListFilter(list, (s) => [s.name, s.registrar, s.dns, tagsOf(s).join(" ")]);
-  return (
-    <AssetList
-      items={items}
-      empty={t("没有匹配的域名。")}
-      render={(s) => <DomainCard key={s.id} data={s} />}
-    />
-  );
-}
-
-function AiView() {
-  const list = useAppStore((s) => s.aiAssets);
-  const cost = subscriptionCost(list);
-  const spend = cost.total;
-  const missingPrice = cost.missing;
-  const items = useListFilter(list, (s) => [s.name, s.provider, s.plan, tagsOf(s).join(" ")]);
-  return (
-    <div>
-      <div className="subscription-spend mx-4 mt-3 rounded-xl bg-card px-4 py-3 shadow-card">
-        <p className="text-2xs text-muted">{t("本月订阅合计")}</p>
-        <p className="text-xl font-semibold tabular-nums">
-          {cost.known === 0 && missingPrice > 0 ? (
-            t("月费未填写")
-          ) : (
-            <CountUp value={spend} format={formatUsd} />
-          )}
-        </p>
-        {missingPrice > 0 && (
-          <p className="mt-1 text-2xs text-muted">{t("另有 {0} 个订阅未提供月费", missingPrice)}</p>
-        )}
-      </div>
-      <AssetList
-        items={items}
-        empty={t("没有匹配的 AI 订阅。")}
-        render={(s) => <AiCard key={s.id} data={s} />}
-      />
-    </div>
-  );
-}
-
-function CertsView() {
-  const list = useAppStore((s) => s.certs);
-  const items = useListFilter(list, (s) => [s.cn, s.issuer, s.sans.join(" "), tagsOf(s).join(" ")]);
-  return (
-    <AssetList
-      items={items}
-      empty={t("没有匹配的证书。")}
-      render={(s) => <CertCard key={s.id} data={s} />}
-    />
-  );
-}
-
-/**
- * The cross-kind lens on tags.
- *
- * Every other view is one collection; this one is one *label* across all six,
- * which is the whole reason tags are shared rather than per-kind. With nothing
- * selected it lists the tags themselves with a per-kind breakdown; pick one and
- * it turns into that tag's assets, sectioned by kind.
- */
-function TagsView() {
-  const servers = useAppStore((s) => s.servers);
-  const domains = useAppStore((s) => s.domains);
-  const mailboxes = useAppStore((s) => s.mailboxes);
-  const aiAssets = useAppStore((s) => s.aiAssets);
-  const secrets = useAppStore((s) => s.secrets);
-  const certs = useAppStore((s) => s.certs);
-  const services = useAppStore((s) => s.services);
-  const selected = useAppStore((s) => s.tagFilter);
-  const query = useAppStore((s) => s.query);
-  const filter = useAppStore((s) => s.filter);
-  const toggleTag = useAppStore((s) => s.toggleTag);
-  const clearTags = useAppStore((s) => s.clearTags);
-
-  // On the 需处理 tab this becomes "which groups have something wrong in them",
-  // which is the question worth asking of a group.
-  const scope = useMemo(() => {
-    const only = <T extends { status: Status }>(items: T[]) =>
-      filter === "attention"
-        ? items.filter(
-            (x) => x.status !== "online" && (!("lastSeen" in x) || hasServerObservation(x)),
-          )
-        : items;
-    return {
-      servers: only(servers),
-      domains: only(domains),
-      mailboxes: only(mailboxes),
-      aiAssets: only(aiAssets),
-      secrets: only(secrets),
-      certs: only(certs),
-      services: only(services),
-    };
-  }, [filter, servers, domains, mailboxes, aiAssets, secrets, certs, services]);
-
-  // Derived in a memo, not in a selector: a selector runs on every store read
-  // and a fresh array never compares equal.
-  const index = useMemo(() => tagIndex(scope), [scope]);
-
-  if (index.length === 0) {
-    return (
-      <div className="mx-4 mt-4">
-        <Empty
-          text={
-            filter === "attention"
-              ? t("没有哪个分组里有待处理的资产。")
-              : t("还没有任何标签。在资产的「标签」字段里填几个，就能跨类别分组了。")
-          }
-        />
-      </div>
-    );
-  }
-
-  if (selected.length === 0) {
-    const visible = index.filter((entry) => match(query, entry.tag));
-    return visible.length === 0 ? (
-      <div className="mx-4 mt-4">
-        <Empty text={t("没有匹配的标签。")} />
-      </div>
-    ) : (
-      <div className={cn("stagger-in mx-4 mt-4 pb-24", GRID)}>
-        {visible.map((entry) => (
-          <button
-            key={entry.tag}
-            type="button"
-            className="card-tap rounded-xl bg-card p-4 text-left shadow-card"
-            onClick={() => toggleTag(entry.tag)}
-          >
-            <div className="flex items-baseline gap-2">
-              <h3 className="truncate text-lg font-semibold tracking-tight">{entry.tag}</h3>
-              <span className="ml-auto text-2xl font-semibold tabular-nums">{entry.total}</span>
-            </div>
-            <div className="mt-3 flex flex-wrap gap-1.5">
-              {entry.byKind.map(({ kind, count }) => (
-                <span key={kind} className="chip chip-mute">
-                  {t(KIND_LABEL[kind])} {count}
-                </span>
-              ))}
-            </div>
-          </button>
-        ))}
-      </div>
-    );
-  }
-
-  const keep = <T extends { tags?: string[] }>(items: T[]) =>
-    items.filter((x) => matchesTags(x, selected));
-
-  const sections: Array<{ kind: AssetKind; items: ReactNode[] }> = (
-    [
-      { kind: "server", items: keep(scope.servers).map((s) => <ServerCard key={s.id} data={s} />) },
-      { kind: "domain", items: keep(scope.domains).map((s) => <DomainCard key={s.id} data={s} />) },
-      { kind: "mail", items: keep(scope.mailboxes).map((s) => <MailCard key={s.id} data={s} />) },
-      { kind: "ai", items: keep(scope.aiAssets).map((s) => <AiCard key={s.id} data={s} />) },
-      { kind: "secret", items: keep(scope.secrets).map((s) => <SecretCard key={s.id} data={s} />) },
-      { kind: "cert", items: keep(scope.certs).map((s) => <CertCard key={s.id} data={s} />) },
-      {
-        kind: "service",
-        items: keep(scope.services).map((s) => <ServiceCard key={s.id} data={s} />),
-      },
-    ] as Array<{ kind: AssetKind; items: ReactNode[] }>
-  ).filter((section) => section.items.length > 0);
-
-  if (sections.length === 0) {
-    return (
-      <div className="mx-4 mt-4">
-        <Empty text={t("没有同时带上这些标签的资产。")} />
-      </div>
-    );
-  }
-
-  return (
-    <div className="mx-4 mt-4 space-y-6 pb-24">
-      {/* Which group you are inside, and the way back out. The shared tag
-          strip cannot do this job here: it counts one collection, and this
-          view spans all six. */}
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="text-2xs text-subtle">{t("当前分组")}</span>
-        {selected.map((tag) => (
-          <button
-            key={tag}
-            type="button"
-            className="tag-chip tag-chip-on"
-            title={t("从筛选中移除")}
-            onClick={() => toggleTag(tag)}
-          >
-            {tag}
-            <X className="size-3" />
-          </button>
-        ))}
-        <button type="button" className="tag-chip tag-chip-clear" onClick={clearTags}>
-          {t("返回全部分组")}
-        </button>
-      </div>
-
-      {sections.map((section) => (
-        <section key={section.kind} className={cn("stagger-in", GRID)}>
-          <GroupHeading label={t(KIND_LABEL[section.kind])} count={section.items.length} />
-          {section.items}
-        </section>
-      ))}
-    </div>
-  );
-}
-
-function TerminalView() {
-  const list = useAppStore((s) => s.servers);
-  const sessionIds = useAppStore((s) => s.sshSessionIds);
-  const openSsh = useAppStore((s) => s.openSsh);
-  const cpuMap = useLive((s) => s.cpu);
-  const items = useListFilter(list, (s) => [s.name, s.host, tagsOf(s).join(" ")]);
-
-  return (
-    <div className="mx-4 mt-4 pb-24">
-      <button
-        type="button"
-        className="btn btn-sm mb-4"
-        onClick={() => openSsh("__terminal_preview__")}
-      >
-        <SquareTerminal className="size-4" />
-        终端外观预览
-      </button>
-      <p className="mb-3 px-1 text-meta text-muted">
-        {isWeb()
-          ? t(
-              "选择一台主机，由网页版所在的服务器发起真实 SSH 会话。凭据在浏览器里解密后随连接发送，服务器不保存。",
-            )
-          : isDesktop()
-            ? t("选择一台主机，打开真实 SSH 会话。需要先在密钥库中保存该主机的凭据。")
-            : t("选择一台主机建立 SSH 连接。监控离线时也可尝试连接，连接结果会在终端中显示。")}
-      </p>
-      {items.length === 0 ? (
-        <Empty text={t("没有匹配的主机。")} />
-      ) : (
-        <div className="stagger-in grid gap-2">
-          {items.map((s) => {
-            const cpu = cpuMap[s.id] ?? s.cpu;
-            return (
-              <button
-                key={s.id}
-                type="button"
-                data-terminal-server={s.id}
-                onClick={() =>
-                  s.sshConfigured === false
-                    ? useAppStore.getState().openComposer("server", s.id)
-                    : openSsh(s.id)
-                }
-                className="row-tap flex items-center gap-3 rounded-xl bg-card px-4 py-3 text-left shadow-card disabled:opacity-40 disabled:shadow-card"
-              >
-                <span
-                  className={hasServerObservation(s) ? dotClass(s.status) : "status-dot bg-subtle"}
-                />
-                <div className="min-w-0 flex-1">
-                  <p className="font-semibold tracking-tight">{s.name}</p>
-                  <p className="font-mono text-2xs text-muted">
-                    {s.username}@{s.host}:{s.port}
-                  </p>
-                </div>
-                {tagsOf(s)
-                  .slice(0, 2)
-                  .map((t) => (
-                    <span key={t} className="chip chip-mute">
-                      {t}
-                    </span>
-                  ))}
-                <span className="text-2xs tabular-nums text-subtle">
-                  {sessionIds.includes(s.id)
-                    ? t("返回会话")
-                    : s.sshConfigured === false
-                      ? t("配置 SSH")
-                      : s.collect === false
-                        ? t("不采集")
-                        : hasServerMetrics(s)
-                          ? `CPU ${cpu}%`
-                          : t("未采集")}
-                </span>
-                <SquareTerminal className="size-4 text-muted" />
-              </button>
-            );
-          })}
+    <div className="service-type-bar mx-4 mt-4">
+      {types.length > 0 && (
+        <div className="service-type-chips" role="group" aria-label={t("按资产类型筛选")}>
+          {[{ id: "", name: t("全部类型") }, ...types].map((type) => (
+            <button
+              key={type.id}
+              type="button"
+              aria-pressed={activeType === type.id}
+              onClick={() => useAppStore.setState({ serviceTypeFilter: type.id })}
+            >
+              {type.name}
+            </button>
+          ))}
         </div>
       )}
+      <AssetTypeManagerButton />
     </div>
   );
 }

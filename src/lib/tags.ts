@@ -1,6 +1,8 @@
 import type { AssetKind, Taggable } from "./types.ts";
 import { t } from "./i18n.ts";
 
+const tagOrder = new Intl.Collator("zh-CN");
+
 /** Tolerates records written before tags existed. */
 export function tagsOf(asset: Partial<Taggable> | null | undefined): string[] {
   return Array.isArray(asset?.tags) ? asset.tags : [];
@@ -34,7 +36,7 @@ export function tagCounts(items: Array<Partial<Taggable>>): TagCount[] {
   }
   return [...counts.entries()]
     .map(([tag, count]) => ({ tag, count }))
-    .sort((a, b) => b.count - a.count || a.tag.localeCompare(b.tag, "zh-CN"));
+    .sort((a, b) => b.count - a.count || tagOrder.compare(a.tag, b.tag));
 }
 
 /** AND, not OR: selecting two tags asks for the intersection. */
@@ -79,7 +81,7 @@ export function groupByTag<T extends Partial<Taggable>>(items: T[]): TagGroup<T>
 
   const groups: TagGroup<T>[] = [...buckets.entries()]
     .map(([tag, list]) => ({ tag, label: tag, items: list }))
-    .sort((a, b) => b.items.length - a.items.length || a.tag.localeCompare(b.tag, "zh-CN"));
+    .sort((a, b) => b.items.length - a.items.length || tagOrder.compare(a.tag, b.tag));
 
   if (loose.length) {
     groups.push({ tag: UNTAGGED, label: t(UNTAGGED_LABEL), items: loose });
@@ -135,5 +137,5 @@ export function tagIndex(snapshot: {
       const byKind = [...perKind.entries()].map(([kind, count]) => ({ kind, count }));
       return { tag, total: byKind.reduce((a, x) => a + x.count, 0), byKind };
     })
-    .sort((a, b) => b.total - a.total || a.tag.localeCompare(b.tag, "zh-CN"));
+    .sort((a, b) => b.total - a.total || tagOrder.compare(a.tag, b.tag));
 }

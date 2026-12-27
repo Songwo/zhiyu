@@ -1,0 +1,184 @@
+.asset-card-grid .asset-card-valuable {
+  min-width: 0;
+  border-radius: var(--radius-lg);
+  border: 1px solid transparent;
+  box-shadow: var(--shadow-card);
+  transition:
+    border-color var(--dur-fast),
+    box-shadow var(--dur-fast),
+    transform var(--dur-fast);
+  overflow-wrap: anywhere;
+}
+.asset-card-grid .asset-card-valuable:is(:hover, :has(.asset-open:focus-visible)) {
+  transform: none;
+  border-color: color-mix(in srgb, var(--color-link) 36%, transparent);
+  box-shadow:
+    0 4px 13px -5px rgb(26 59 110 / 14%),
+    var(--shadow-card);
+}
+.asset-card-grid .asset-card-valuable:has(.asset-open:focus-visible) {
+  outline: 2px solid var(--color-link);
+  outline-offset: 2px;
+}
+.asset-card-valuable .asset-open {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+  text-align: start;
+  min-height: 23px;
+  letter-spacing: -0.01em;
+  font-weight: 650;
+  font-size: 15px;
+  outline-offset: -2px;
+}
+.asset-card-valuable .asset-open:is(:hover, :focus-visible) {
+  color: var(--color-link);
+}
+.asset-card-valuable header .chip {
+  flex-shrink: 0;
+}
+.asset-card-valuable .tag-inline {
+  max-width: 100%;
+  min-height: 24px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.asset-card-grid .server-card {
+  display: flex;
+  flex-direction: column;
+  padding: 17px 18px 10px;
+  gap: 10px;
+  container-type: inline-size;
+}
+.server-address,
+.server-footer,
+.server-expiry {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.asset-card-detail .server-address,
+.asset-card-detail
+  :is(.server-links, .server-metrics, .server-missing, .server-expiry, .server-footer) {
+  margin-block: 12px;
+}
+.server-address .code-text {
+  min-width: 0;
+  max-width: 100%;
+  min-height: 26px;
+}
+.server-address .code-text > :last-child {
+  flex: none;
+}
+.server-address > span:last-child {
+  max-width: 36%;
+  flex-shrink: 0;
+}
+.server-quick-action {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  color: var(--color-muted);
+  border-radius: 8px;
+}
+.server-quick-action svg {
+  width: 15px;
+  height: 15px;
+  stroke-width: 1.8;
+}
+.server-quick-action:is(:hover, :focus-visible),
+.server-card .collect-switch:is(:hover, :focus-visible) {
+  background: var(--active-bg);
+  color: var(--active-ink);
+}
+.server-card .server-metrics {
+  gap: 14px;
+  min-width: 0;
+  padding: 12px;
+  border-radius: 11px;
+  background: color-mix(in srgb, var(--color-surface) 78%, var(--color-card));
+}
+.server-metrics .laser-bar {
+  background: color-mix(in srgb, var(--color-line-strong) 64%, var(--color-card));
+}
+.server-metrics .laser-bar-fill {
+  transform-origin: left center;
+  transition: transform 220ms ease-out;
+}
+.server-metrics > div > div:first-child {
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 4px;
+}
+.server-card .server-links .asset-feature-chip {
+  padding: 0;
+  box-shadow: none;
+  background: none;
+}
+.server-card .server-links {
+  gap: 6px 13px;
+  color: var(--color-muted);
+}
+.server-expiry {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  color: var(--color-muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.server-footer {
+  flex-wrap: wrap;
+  margin-top: auto;
+  border-top: 1px solid var(--color-line);
+  padding-top: 7px;
+}
+.server-card .collect-switch {
+  height: 32px;
+  padding-inline: 6px;
+  border-radius: 8px;
+}
+.server-card .server-missing {
+  min-height: 60px;
+}
+.server-card footer + p {
+  margin-top: 0;
+  margin-bottom: 4px;
+}
+@container (max-width:270px) {
+  .server-card .server-metrics {
+    gap: 9px;
+    padding-inline: 8px;
+  }
+  .server-card .server-metrics > div > div:first-child {
+    flex-direction: column;
+  }
+  .server-address {
+    flex-wrap: wrap;
+  }
+  .server-address .code-text {
+    max-width: calc(100% - 52px);
+  }
+  .server-card header > div:last-child > div:first-child {
+    flex-wrap: wrap;
+  }
+  .server-card .asset-open {
+    white-space: normal;
+  }
+}
+@media (max-width: 767px), (pointer: coarse) {
+  .asset-card-grid .server-card {
+    padding: 14px 14px 8px;
+  }
+  .server-card :is(.server-quick-action, .collect-switch) {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .asset-card-grid .asset-card-valuable .tag-inline {
+    min-height: 32px;
+    padding-inline: 10px;
+  }
+}

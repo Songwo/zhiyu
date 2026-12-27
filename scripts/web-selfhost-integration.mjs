@@ -94,8 +94,10 @@ try {
     .getByRole("navigation", { name: "主导航" })
     .getByRole("button", { name: "主机监控", exact: true })
     .click();
-  await b.locator(".host-page").waitFor();
-  result.hostPage = await b.locator(".host-page").innerText();
+  // The route mounts before the first host sample resolves.
+  const hostPage = b.locator(".host-page").filter({ hasText: /CPU|主机监控需要 Linux/ });
+  await hostPage.waitFor();
+  result.hostPage = await hostPage.innerText();
   await b.screenshot({ path: "screenshots/web-host.png" });
 
   // 升级后旧页面取不到已删除的页面文件：自动刷新一次载入新版本，而不是停在错误页

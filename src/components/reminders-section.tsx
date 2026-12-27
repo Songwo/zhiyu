@@ -7,7 +7,7 @@ import { newId } from "@/lib/asset-types";
 import { isDesktop } from "@/lib/desktop";
 import { isWeb } from "@/lib/web";
 import { t } from "@/lib/i18n";
-import { useAppStore } from "@/lib/store";
+import { notifyWhenAssetSaved, useAppStore } from "@/lib/store";
 import type { Reminder } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { expiryReminderLabel, REPEAT_LABEL } from "@/lib/reminder-labels";
@@ -281,7 +281,7 @@ export function ReminderEditor({ reminder, onClose }: { reminder: Reminder; onCl
           event.preventDefault();
           try {
             useAppStore.getState().upsertReminder({ ...form, title: form.title.trim() });
-            toast.success(t("已保存提醒「{0}」", form.title.trim()));
+            notifyWhenAssetSaved(t("已保存提醒「{0}」", form.title.trim()));
             onClose();
           } catch (error) {
             toast.error(error instanceof Error ? error.message : String(error));

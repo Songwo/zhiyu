@@ -5,7 +5,7 @@ import type { AssetType, AssetTypeField } from "@/lib/types";
 import { FIELD_KIND_LABEL, MAX_TYPE_FIELDS, TYPE_ICONS, newId, typeIcon } from "@/lib/asset-types";
 import { t } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
-import { useAppStore } from "@/lib/store";
+import { notifyWhenAssetSaved, useAppStore } from "@/lib/store";
 import { EditorDialog } from "./ui/editor-dialog";
 import { Button } from "./ui/button";
 import { Field, Input, Select } from "./ui/input";
@@ -64,7 +64,7 @@ export function AssetTypeManager({
                 fields: draft.fields.filter((field) => field.label.trim()),
               };
               useAppStore.getState().upsertAssetType(saved);
-              toast.success(t("已保存类型「{0}」", draft.name.trim()));
+              notifyWhenAssetSaved(t("已保存类型「{0}」", draft.name.trim()));
               onSaved?.(saved);
               if (startNew) onClose();
               else setDraft(null);

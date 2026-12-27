@@ -1,4 +1,6 @@
 import { incidentChange, type Infrastructure } from "./ops-health";
+import type { AppearanceControl } from "./settings-directory";
+import type { AssetExpiry } from "./asset-view";
 import { isWeb } from "./web";
 import { webStorage, flushWebStore } from "./web-store";
 import { trackPersistence } from "./persist-barrier.mjs";
@@ -115,6 +117,8 @@ export interface AppState extends Snapshot {
   removeResourceLinks: (ref: ResourceRef) => void;
   view: ViewId;
   filter: "all" | "attention";
+  expiryFilter: AssetExpiry;
+  serviceTypeFilter: string;
   query: string;
   /** Tags the current list is narrowed to. Every selected tag must match. */
   tagFilter: string[];
@@ -136,6 +140,7 @@ export interface AppState extends Snapshot {
   askAgent: (text: string, options?: { changes?: boolean }) => void;
   clearAgentPrompt: () => void;
   settingsTab: string;
+  settingsFocus?: AppearanceControl;
   composerOpen: boolean;
   createPickerOpen: boolean;
   setCreatePickerOpen: (open: boolean) => void;
@@ -163,9 +168,9 @@ export interface AppState extends Snapshot {
   clearSshSessions: () => void;
   setCommandOpen: (v: boolean) => void;
   setSettingsOpen: (v: boolean) => void;
-  openSettingsPage: (tab?: string) => void;
+  openSettingsPage: (tab?: string, target?: AppearanceControl) => void;
   closeSettingsPage: () => void;
-  setSettingsTab: (tab: string) => void;
+  setSettingsTab: (tab: string, target?: AppearanceControl) => void;
   openComposer: (
     kind: AssetKind,
     editingId?: string | null,
@@ -198,7 +203,7 @@ export interface AppState extends Snapshot {
   log: (
     text: string,
     kind?: ActivityItem["kind"],
-    metadata?: Pick<ActivityItem, "incident" | "renewal">,
+    metadata?: Pick<ActivityItem, "incident" | "incidentAssetId" | "renewal">,
   ) => void;
   resetDemo: () => void;
   importSnapshot: (snap: Snapshot) => void;
@@ -209,14 +214,20 @@ export interface AppState extends Snapshot {
 const initialSnapshot = () => (isDesktop() || isWeb() ? EMPTY_SNAPSHOT : SEED_SNAPSHOT);
 const initialActivity = () => (isDesktop() || isWeb() ? [] : SEED_ACTIVITY);
 
-const emptyUi = {
-  view: "overview" as ViewId,
+export const emptyAssetFilters = {
   filter: "all" as const,
   query: "",
+  expiryFilter: "all" as const,
+  serviceTypeFilter: "",
+  tagFilter: [] as string[],
+};
+
+const emptyUi = {
+  view: "overview" as ViewId,
+  ...emptyAssetFilters,
   phoneFilter: "all" as const,
   phoneFocusId: null as string | null,
   phoneCreateRequested: false,
-  tagFilter: [] as string[],
   groupByTag: false,
   expanded: null,
   sshServerId: null,
@@ -269,16 +280,45 @@ function pickStorage(): StateStorage {
   return isDesktop() ? diskStorage : isWeb() ? webStorage : window.localStorage;
 }
 
-const assetPersistence = trackPersistence(
-  selectiveStorage(createJSONStorage<Snapshot & { activity: ActivityItem[] }>(pickStorage)!),
-  {
-    onError: (error) =>
-      toast.error(t("保存失败：{0}", error instanceof Error ? error.message : String(error))),
-  },
+function persistedAssets(s: AppState) {
+  return {
+    phoneNumbers: s.phoneNumbers,
+    assetTypes: s.assetTypes,
+    reminders: s.reminders,
+    links: s.links,
+    servers: s.servers,
+    domains: s.domains,
+    mailboxes: s.mailboxes,
+    mailFolders: s.mailFolders,
+    secretFolders: s.secretFolders,
+    aiAssets: s.aiAssets,
+    secrets: s.secrets,
+    certs: s.certs,
+    services: s.services,
+    activity: retainActivity(s.activity),
+  };
+}
+
+const storageName = "sinan-assets-v1";
+const snapshotStorage = selectiveStorage(
+  createJSONStorage<Snapshot & { activity: ActivityItem[] }>(pickStorage)!,
 );
+const assetPersistence = trackPersistence(snapshotStorage, {
+  onError: (error) =>
+    toast.error(t("保存失败：{0}", error instanceof Error ? error.message : String(error))),
+});
 export async function flushAssetPersistence() {
   await assetPersistence.flush();
   if (isWeb()) await flushWebStore();
+}
+
+/** Only confirm optimistic edits after storage responds. Failures already trigger a
+ * persistence toast or the web retry notice. */
+export function notifyWhenAssetSaved(message: string) {
+  void flushAssetPersistence().then(
+    () => toast.success(message),
+    () => {},
+  );
 }
 
 function logIncident(
@@ -297,7 +337,7 @@ function logIncident(
         ? t("「{0}」状态变为注意", name)
         : t("「{0}」出现告警", name),
     kind,
-    { incident: change },
+    { incident: change, incidentAssetId: next.id },
   );
 }
 
@@ -387,11 +427,9 @@ export const useAppStore = create<AppState>()(
           view,
           expanded: null,
           settingsPage: false,
-          filter: "all",
+          ...emptyAssetFilters,
           mobileNav: false,
           navigationDirectory: null,
-          query: "",
-          tagFilter: [],
           phoneFilter: "all",
           phoneFocusId: null,
           phoneCreateRequested: false,
@@ -401,15 +439,14 @@ export const useAppStore = create<AppState>()(
       openPhones: (options = {}) =>
         set({
           view: "phones",
+          ...emptyAssetFilters,
           query: options.query ?? "",
           phoneFocusId: options.id ?? null,
           phoneFilter: options.attention ? "attention" : "all",
           phoneCreateRequested: options.create ?? false,
-          filter: "all",
           expanded: null,
           mobileNav: false,
           commandOpen: false,
-          tagFilter: [],
         }),
       setFilter: (filter) => set({ filter }),
       setQuery: (query) => set({ query, phoneFocusId: null }),
@@ -423,7 +460,13 @@ export const useAppStore = create<AppState>()(
       // Sets both at once: `setView` clears the selection on its own, which is
       // right everywhere except here, where the tag *is* the destination.
       focusTag: (tag) =>
-        set({ view: "tags", tagFilter: [tag], query: "", mobileNav: false, expanded: null }),
+        set({
+          view: "tags",
+          ...emptyAssetFilters,
+          tagFilter: [tag],
+          mobileNav: false,
+          expanded: null,
+        }),
       setGroupByTag: (groupByTag) => set({ groupByTag }),
       setExpanded: (expanded) => {
         const previous = get().expanded;
@@ -462,7 +505,7 @@ export const useAppStore = create<AppState>()(
       setCommandOpen: (commandOpen) =>
         set((state) => ({
           commandOpen,
-          ...(commandOpen && state.navigationDirectory
+          ...(commandOpen && (state.navigationDirectory || state.mobileNav)
             ? { navigationDirectory: null, mobileNav: false }
             : {}),
         })),
@@ -470,20 +513,21 @@ export const useAppStore = create<AppState>()(
         set((state) => ({
           settingsOpen,
           commandOpen: false,
-          ...(settingsOpen && state.navigationDirectory
+          ...(settingsOpen && (state.navigationDirectory || state.mobileNav)
             ? { navigationDirectory: null, mobileNav: false }
             : {}),
         })),
-      openSettingsPage: (tab) =>
+      openSettingsPage: (tab, settingsFocus) =>
         set({
           settingsPage: true,
           settingsTab: tab ?? get().settingsTab,
+          settingsFocus,
           settingsOpen: false,
           expanded: null,
           commandOpen: false,
           mobileNav: false,
         }),
-      closeSettingsPage: () => set({ settingsPage: false }),
+      closeSettingsPage: () => set({ settingsPage: false, settingsFocus: undefined }),
       askAgent: (text, options = {}) =>
         set({
           view: "agent",
@@ -494,7 +538,7 @@ export const useAppStore = create<AppState>()(
           agentPrompt: { text, changes: options.changes },
         }),
       clearAgentPrompt: () => set({ agentPrompt: null }),
-      setSettingsTab: (settingsTab) => set({ settingsTab }),
+      setSettingsTab: (settingsTab, settingsFocus) => set({ settingsTab, settingsFocus }),
       openComposer: (composerKind, editingId = null, preset) =>
         set({
           composerOpen: true,
@@ -514,8 +558,7 @@ export const useAppStore = create<AppState>()(
           composerPreset: null,
           commandOpen: false,
           mobileNav: false,
-          query: "",
-          tagFilter: [],
+          ...emptyAssetFilters,
         }),
       clearUsageSetup: () => set({ usageSetupDraft: null }),
       setMobileNav: (mobileNav) =>
@@ -596,6 +639,7 @@ export const useAppStore = create<AppState>()(
         }),
       removeAssetType: (id) =>
         set({
+          serviceTypeFilter: get().serviceTypeFilter === id ? "" : get().serviceTypeFilter,
           assetTypes: get().assetTypes.filter((type) => type.id !== id),
           services: get().services.map((service) => {
             if (service.typeId !== id) return service;
@@ -681,7 +725,7 @@ export const useAppStore = create<AppState>()(
       },
     }),
     {
-      name: "sinan-assets-v1",
+      name: storageName,
       skipHydration: true,
       storage: assetPersistence.storage,
       // Records written before tags existed have no `tags` array, and every
@@ -690,7 +734,7 @@ export const useAppStore = create<AppState>()(
         const saved = normalizeSnapshotImages((persisted ?? {}) as Partial<AppState>, {
           strict: false,
         });
-        return {
+        const merged: AppState = {
           ...current,
           ...saved,
           activity: retainActivity(saved.activity ?? current.activity),
@@ -717,23 +761,17 @@ export const useAppStore = create<AppState>()(
             phoneNumbers: saved.phoneNumbers ?? [],
           }),
         };
+        // Loading older web snapshots fills defaults in memory. UI changes must not
+        // publish these defaults as an edit or invalidate other tabs’ revisions.
+        if (isWeb()) {
+          snapshotStorage.rememberLoaded(storageName, {
+            state: persistedAssets(merged),
+            version: 0,
+          });
+        }
+        return merged;
       },
-      partialize: (s) => ({
-        phoneNumbers: s.phoneNumbers,
-        assetTypes: s.assetTypes,
-        reminders: s.reminders,
-        links: s.links,
-        servers: s.servers,
-        domains: s.domains,
-        mailboxes: s.mailboxes,
-        mailFolders: s.mailFolders,
-        secretFolders: s.secretFolders,
-        aiAssets: s.aiAssets,
-        secrets: s.secrets,
-        certs: s.certs,
-        services: s.services,
-        activity: retainActivity(s.activity),
-      }),
+      partialize: persistedAssets,
     },
   ),
 );

@@ -499,7 +499,7 @@ export function HostMonitorView() {
   const limit = data.cgroup;
 
   return (
-    <div className="host-page page-stagger">
+    <div className="host-page">
       <ScopeNote data={data} />
 
       <dl className="host-facts">

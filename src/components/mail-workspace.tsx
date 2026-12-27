@@ -1,3 +1,4 @@
+import { searchTerms } from "@/lib/search-terms";
 import { hostBridge } from "@/lib/web-bridge";
 import { useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
@@ -26,7 +27,7 @@ import {
 import { matchesTags } from "@/lib/tags";
 import { Button } from "./ui/button";
 import { Field, Input, Select } from "./ui/input";
-import { openFromEvent } from "./asset-card";
+import { openFromEvent } from "@/lib/open-asset";
 import { MailReader } from "./mail-reader";
 import { MailAvatar, MailAppearanceEditor } from "./mail-avatar";
 import { CollectionCard } from "./ui/collection-card";
@@ -41,12 +42,13 @@ export function MailWorkspace() {
   const [reader, setReader] = useState<string | null>(null);
   const [appearance, setAppearance] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const query = state.query.trim().toLocaleLowerCase();
+  const query = state.query.trim();
+  const matches = searchTerms(query);
   const matching = state.mailboxes.filter(
     (mailbox) =>
-      `${mailbox.address} ${mailbox.domain} ${mailbox.notes} ${mailbox.tags.join(" ")} ${t(folders.find((item) => item.id === mailFolderId(mailbox, folders))?.name ?? "未分组")}`
-        .toLocaleLowerCase()
-        .includes(query) &&
+      matches(
+        `${mailbox.address} ${mailbox.domain} ${mailbox.notes} ${mailbox.tags.join(" ")} ${t(folders.find((item) => item.id === mailFolderId(mailbox, folders))?.name ?? "未分组")}`.toLowerCase(),
+      ) &&
       matchesTags(mailbox, state.tagFilter) &&
       (state.filter !== "attention" || mailbox.status !== "online"),
   );
@@ -126,7 +128,7 @@ export function MailWorkspace() {
         <div className="collection-grid">
           {query &&
             !matching.length &&
-            !allFolders.some((item) => t(item.name).toLocaleLowerCase().includes(query)) && (
+            !allFolders.some((item) => matches(t(item.name).toLowerCase())) && (
               <div className="col-span-full py-16 text-center text-muted">
                 <FolderOpen className="mx-auto mb-3 size-10" strokeWidth={1} />
                 <p>{t("没有匹配的邮箱。")}</p>
@@ -136,7 +138,7 @@ export function MailWorkspace() {
             .filter(
               (item) =>
                 !query ||
-                t(item.name).toLocaleLowerCase().includes(query) ||
+                matches(t(item.name).toLowerCase()) ||
                 matching.some((mailbox) => mailFolderId(mailbox, folders) === item.id),
             )
             .map((item) => {

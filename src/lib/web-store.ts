@@ -1,105 +1,102 @@
 import type { StateStorage } from "zustand/middleware";
 import { toast } from "sonner";
-import { webApi, WebConflictError } from "./web";
+import { t } from "./i18n";
+import { webApi } from "./web";
+import { createWebSnapshot } from "./web-snapshot";
 
-/**
- * 网页版的资料存储：整份资料存在服务器上的 assets.json（与桌面版同一文件）。
- *
- * 每次保存带上读到时的版本号；家里和公司同时改时，后保存的一方会收到冲突，
- * 此时以服务器上的最新资料为准重新载入，并提示刚才那次修改需要重做。
- */
-let revision: string | null = null;
-let lastSent: string | null = null;
-let pending: string | null = null;
-let timer: ReturnType<typeof setTimeout> | null = null;
-let writing: Promise<void> | null = null;
-let reload: (() => Promise<void>) | null = null;
-let writeError: unknown = null;
+let timer: ReturnType<typeof setTimeout> | undefined;
+let reload: (() => Promise<void>) | undefined;
 
-async function flush() {
-  if (writing || pending === null) return;
-  const value = pending;
-  pending = null;
-  writeError = null;
-  writing = (async () => {
-    try {
-      const res = await webApi<{ revision: string }>("store", {
-        method: "PUT",
-        body: { revision, data: JSON.parse(value) },
-      });
-      revision = res.revision;
-      lastSent = value;
-    } catch (error) {
-      writeError = error;
-      if (error instanceof WebConflictError) {
-        toast.warning("资料已在另一台设备更新，已载入最新内容；刚才的修改请再做一次");
-        await reload?.();
-      } else toast.error(error instanceof Error ? `保存失败：${error.message}` : "保存失败");
-    }
-  })();
-  await writing;
-  writing = null;
-  if (pending !== null) void flush();
+const snapshot = createWebSnapshot({
+  read: () => webApi("store"),
+  save: (data, revision) => webApi("store", { method: "PUT", body: { revision, data } }),
+  onConflict: async () => {
+    if (!reload) return;
+    await reload();
+    toast.warning(t("其他设备已更新资料。已载入最新内容，请重新操作。"));
+  },
+});
+
+export const subscribeWebSave = snapshot.subscribe;
+export const webSaveProblem = snapshot.problem;
+
+/** Explicit saves must wait for the server and let the form handle any rollback. */
+export async function flushWebStore() {
+  clearTimeout(timer);
+  await snapshot.flush();
 }
 
-/** 显式关联保存必须等到服务器应答，不能把安排了后台任务当作已经落盘。 */
-export async function flushWebStore() {
-  if (timer) {
-    clearTimeout(timer);
-    timer = null;
-  }
-  while (writing || pending !== null) {
-    if (writing) await writing;
-    else await flush();
-  }
-  if (writeError) {
-    const error = writeError;
-    writeError = null;
-    throw error;
-  }
+// Background failures are surfaced by the persistent save notice in the web shell.
+function sendPending() {
+  void flushWebStore().catch(() => {});
+}
+
+export async function retryWebSave() {
+  if (snapshot.problem() === "conflict") await reload?.();
+  else await flushWebStore();
 }
 
 export const webStorage: StateStorage = {
-  getItem: async () => {
-    const res = await webApi<{ revision: string | null; data: unknown }>("store");
-    revision = res.revision;
-    lastSent = res.data ? JSON.stringify(res.data) : null;
-    return lastSent;
-  },
+  getItem: snapshot.load,
   setItem: async (_name, value) => {
-    if (value === lastSent) return;
-    pending = value;
-    if (timer) clearTimeout(timer);
-    timer = setTimeout(() => void flush(), 400);
+    snapshot.enqueue(value);
+    clearTimeout(timer);
+    if (snapshot.busy()) timer = setTimeout(sendPending, 400);
   },
   removeItem: async () => {},
 };
 
-/** 回到这个标签页时检查服务器上是否有别的设备写入的新资料。 */
 export function startWebSync(rehydrate: () => Promise<void>) {
   reload = rehydrate;
+  let checking = false;
+  let stopped = false;
   const check = async () => {
-    if (pending !== null || writing || document.visibilityState !== "visible") return;
+    if (checking || snapshot.busy() || document.visibilityState !== "visible") return;
+    checking = true;
     try {
-      const res = await webApi<{ revision: string | null }>("store");
-      if (res.revision !== revision && pending === null && !writing) await rehydrate();
+      const before = snapshot.revision();
+      if (before === undefined) return;
+      const res = await webApi<{ revision: string | null }>("store/revision");
+      if (
+        !stopped &&
+        !snapshot.busy() &&
+        snapshot.revision() === before &&
+        (snapshot.problem() === "conflict" || res.revision !== before)
+      )
+        await rehydrate();
     } catch {
-      // 网络暂时不通时下次再查。
+      // A failed read leaves the current workspace intact.
+    } finally {
+      checking = false;
     }
   };
   const onVisible = () => void check();
-  window.addEventListener("focus", onVisible);
-  document.addEventListener("visibilitychange", onVisible);
-  const interval = setInterval(onVisible, 60_000);
-  // 关闭页面前把还没发出去的修改发掉。
-  const onHide = () => {
-    if (pending !== null) void flush();
+  const onOnline = () => {
+    if (snapshot.problem()) void retryWebSave().catch(() => {});
+    else onVisible();
   };
+  const beforeUnload = (event: BeforeUnloadEvent) => {
+    if (!snapshot.busy()) return;
+    event.preventDefault();
+    event.returnValue = "";
+  };
+  const onHide = () => {
+    if (snapshot.busy() && !snapshot.problem()) sendPending();
+  };
+  const interval = setInterval(onVisible, 60_000);
+  window.addEventListener("focus", onVisible);
+  window.addEventListener("online", onOnline);
+  window.addEventListener("beforeunload", beforeUnload);
   window.addEventListener("pagehide", onHide);
+  document.addEventListener("visibilitychange", onVisible);
   return () => {
-    window.removeEventListener("focus", onVisible);
-    document.removeEventListener("visibilitychange", onVisible);
-    window.removeEventListener("pagehide", onHide);
+    stopped = true;
+    if (reload === rehydrate) reload = undefined;
     clearInterval(interval);
+    window.removeEventListener("focus", onVisible);
+    window.removeEventListener("online", onOnline);
+    window.removeEventListener("beforeunload", beforeUnload);
+    window.removeEventListener("pagehide", onHide);
+    document.removeEventListener("visibilitychange", onVisible);
   };
 }

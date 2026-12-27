@@ -130,10 +130,112 @@
   padding-block: 8px 12px;
   border-bottom-color: var(--color-line);
 }
+.asset-list-toolbar .list-tools-toggle,
+.asset-mobile-tags {
+  display: none;
+}
+
+/* 按主工作区的实际宽度折叠，桌面端缩放时同样生效。 */
+@container (max-width:680px) {
+  .asset-list-toolbar[data-tools] .workspace-controls-search {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .asset-list-toolbar[data-tools] .workspace-field-search {
+    flex: 1;
+  }
+  .asset-list-toolbar[data-tools] .workspace-field-search .ui-input {
+    height: 44px;
+    font-size: 16px;
+  }
+  .asset-list-toolbar[data-tools] .list-tools-toggle {
+    display: flex;
+    height: 44px;
+    min-width: 44px;
+    padding-inline: 10px;
+  }
+  .asset-list-toolbar[data-tools="closed"] .workspace-controls-actions {
+    display: none;
+  }
+  .asset-list-toolbar[data-tools="open"] .list-tools-toggle {
+    color: var(--active-ink);
+    background: var(--active-bg);
+  }
+  .asset-list-toolbar[data-tools] .workspace-controls-actions {
+    width: 100%;
+  }
+  .asset-list-toolbar[data-tools] .segmented-icons {
+    margin-inline-start: auto;
+  }
+}
+@container (max-width:520px) {
+  .asset-list-toolbar[data-tools] .workspace-controls-filters {
+    width: 100%;
+    column-gap: 6px;
+  }
+  .asset-list-toolbar[data-tools] .workspace-controls-filters .segmented-item {
+    padding-inline: 8px;
+    min-width: 44px;
+  }
+  .asset-list-toolbar[data-tools] .workspace-controls-filters .workspace-tag-trigger,
+  .asset-list-toolbar[data-tools] .workspace-reset {
+    width: 44px;
+    padding-inline: 3px;
+  }
+  .asset-list-toolbar[data-tools] .workspace-tag-trigger > :not(:first-child),
+  .asset-list-toolbar[data-tools] .workspace-reset span {
+    display: none;
+  }
+  .asset-list-toolbar[data-tools] .workspace-reset svg {
+    display: block;
+  }
+  .asset-list-toolbar[data-tools] .workspace-tag-trigger[data-selected="true"] {
+    color: var(--active-ink);
+    background: var(--active-bg);
+  }
+  .asset-mobile-tags {
+    display: flex;
+    gap: 6px;
+    overflow: auto;
+    overscroll-behavior-inline: contain;
+    padding: 3px;
+    scrollbar-width: thin;
+  }
+  .asset-mobile-tags button {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: 8px;
+    min-height: 40px;
+    max-width: 100%;
+    padding: 6px 10px;
+    background: var(--active-bg);
+    color: var(--active-ink);
+    border-radius: 10px;
+    font-size: 13px;
+  }
+  .asset-mobile-tags button span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+@container (max-width:350px) {
+  .asset-list-toolbar[data-tools] .list-tools-toggle span {
+    display: none;
+  }
+}
+@media (max-height: 600px) {
+  .asset-list-toolbar[data-tools] {
+    position: static;
+  }
+}
 
 .workspace-tag-panel {
   z-index: calc(var(--z-overlay, 100) + 20);
   display: grid;
+  grid-template-rows: auto minmax(80px, 1fr) auto;
   gap: 12px;
   width: min(370px, calc(100vw - 24px));
   max-height: min(390px, var(--radix-popover-content-available-height));
@@ -175,11 +277,16 @@
   font-weight: 600;
 }
 
-.workspace-filter-state {
-  display: flex;
-  justify-content: flex-start;
+.workspace-tag-scroll {
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  padding: 3px;
+  margin: -3px;
 }
-
+.workspace-tag-scroll .list-pagination {
+  margin-top: 0;
+}
 .workspace-tag-options {
   display: flex;
   align-items: center;
@@ -194,6 +301,11 @@
   padding-block: 4px;
   white-space: normal;
   overflow-wrap: anywhere;
+}
+.workspace-tag-panel:has(> input:not(:placeholder-shown):focus)
+  .workspace-tag-options
+  .tag-chip:first-child {
+  box-shadow: 0 0 0 2px var(--color-link);
 }
 
 .workspace-tag-options .tag-chip[aria-pressed="true"],
@@ -242,6 +354,23 @@
 }
 
 @media (max-width: 767px) {
+  .asset-list-toolbar .workspace-controls-filters {
+    column-gap: 5px;
+  }
+
+  .asset-list-toolbar .workspace-controls-filters :is(.workspace-tag-trigger, [role="combobox"]) {
+    padding-inline: 8px;
+  }
+
+  .asset-list-toolbar .workspace-reset {
+    min-width: 44px;
+    padding-inline: 6px;
+  }
+
+  .asset-list-toolbar .workspace-controls-actions {
+    column-gap: 4px;
+  }
+
   .workspace-controls :is(button, input),
   .workspace-heading-actions .ui-button,
   .workspace-tag-panel :is(button, .tag-chip) {
@@ -258,5 +387,17 @@
 
   .documents-list-heading .workspace-field-search .ui-input {
     min-height: 44px;
+  }
+}
+
+@media (min-width: 390px) and (max-width: 767px) {
+  .asset-list-toolbar .workspace-reset svg {
+    display: none;
+  }
+}
+
+@media (max-width: 389px) {
+  .asset-list-toolbar .workspace-reset span {
+    display: none;
   }
 }

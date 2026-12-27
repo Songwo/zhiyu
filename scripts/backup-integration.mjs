@@ -19,13 +19,22 @@ async function launch(directory) {
   delete env.ELECTRON_RUN_AS_NODE;
   delete env.SINAN_DEV_URL;
   const instance = await electron.launch({
-    args: [resolve("electron/main.mjs")],
+    args: [resolve("electron/main.mjs"), "--user-data-dir=" + directory],
     env,
     // 发布流水线运行在英文系统上；定位器依赖中文界面文字。
     locale: "zh-CN",
     timeout: 45000,
   });
   const page = await instance.firstWindow();
+  assert.equal(await instance.evaluate(({ app }) => app.getPath("userData")), directory);
+  await instance.evaluate(({ BrowserWindow, session }) => {
+    BrowserWindow.getAllWindows()[0].webContents.setBackgroundThrottling(false);
+    session.defaultSession.webRequest.onBeforeRequest(
+      { urls: ["http://*/*", "https://*/*"] },
+      (_details, done) => done({ cancel: true }),
+    );
+  });
+  page.setDefaultTimeout(15000);
   page.on("pageerror", (error) => errors.push(error.message));
   await page.setViewportSize({ width: 1280, height: 900 });
   return { instance, page };
@@ -150,7 +159,7 @@ try {
   await stat(join(target, "restore-snapshots", snapshots[0], "vault.enc"));
 
   // —— 自动备份：选择文件夹、保存密码、立即备份 ——
-  const autoDirectory = await mkdtemp(join(tmpdir(), "zhiyu-backup-auto-"));
+  const autoDirectory = await mkdtemp(join(outside, "zhiyu-backup-auto-"));
   await instance.evaluate(({ dialog }, directory) => {
     dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [directory] });
   }, autoDirectory);
@@ -176,7 +185,6 @@ try {
   await settings.getByText(/上次：/).waitFor();
   await page.screenshot({ path: "screenshots/backup-auto.png" });
   await instance.close();
-  await rm(autoDirectory, { recursive: true, force: true });
   current = null;
 
   assert.deepEqual(errors, []);
@@ -184,6 +192,11 @@ try {
     "backup integration: create, wrong password, preview, restore and auto backup passed",
   );
 } finally {
+  await current?.instance
+    .evaluate(({ app }) => {
+      if (globalThis.originalQuit) app.quit = globalThis.originalQuit;
+    })
+    .catch(() => {});
   await current?.instance.close().catch(() => {});
   for (const directory of [source, target, outside])
     await rm(directory, { recursive: true, force: true }).catch(() => {});

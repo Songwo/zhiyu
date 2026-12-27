@@ -16,7 +16,7 @@ test("登录回调页转义文案，成功与失败明确区分，CSP 不允许�
   assert.match(loginResultPage({ message: "合成错误" }).html, /本次登录未完成/);
 });
 
-test("真实浏览器显示登录回调、移除查询参数、关闭失败提示及窄屏深色布局", async () => {
+test("真实浏览器显示登录回调、移除查询参数、关闭失败提示及窄屏深色布局", async (t) => {
   const server = createServer((_req, res) => {
     const page = loginResultPage({
       message: "身份验证成功，请返回知屿确认绑定。此页面可以关闭。",
@@ -31,7 +31,8 @@ test("真实浏览器显示登录回调、移除查询参数、关闭失败提�
     res.end(page.html);
   });
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
-  const browser = await chromium.launch();
+  t.after(() => new Promise((resolve) => server.close(resolve)));
+  const browser = await chromium.launch({ channel: process.env.ZHIYU_QA_CHANNEL || undefined });
   const errors = [];
   try {
     await mkdir("screenshots", { recursive: true });
@@ -76,6 +77,5 @@ test("真实浏览器显示登录回调、移除查询参数、关闭失败提�
     assert.deepEqual(errors, []);
   } finally {
     await browser.close();
-    await new Promise((resolve) => server.close(resolve));
   }
 });

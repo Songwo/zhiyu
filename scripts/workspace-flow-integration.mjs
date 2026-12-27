@@ -117,7 +117,10 @@ try {
   });
   await scenario("切换资产分类不会继承上一分类的筛选", async (page) => {
     await navigateDesktop(page, "域名");
-    await page.getByRole("button", { name: /^即将到期/ }).click();
+    await page
+      .getByRole("group", { name: "筛选", exact: true })
+      .getByRole("button", { name: /^需处理/ })
+      .click();
     await navigateDesktop(page, "AI 订阅");
     assert.equal(
       await main(page).getByText("正常订阅", { exact: true }).count(),

@@ -1,5 +1,19 @@
 import { desktop } from "./desktop";
 import {
+  DEFAULT_SIDEBAR_FAVORITES,
+  normalizeSidebarFavorites,
+  quickNavItems,
+  type QuickNavMode,
+} from "./navigation";
+import { readSavedFilters, type SavedFilter } from "./saved-filters";
+import {
+  readTablePreferences,
+  type TablePreferences,
+  type TablePreference,
+  type TableScope,
+} from "./table-preferences";
+import type { ViewId } from "./types";
+import {
   readMonitorMinutes,
   validateMonitorMinutes,
 } from "../../electron/services/server-monitor.mjs";
@@ -14,7 +28,7 @@ export { ZOOM_PERCENTS, type ZoomPercent } from "../../electron/services/display
 import { create } from "zustand";
 import { persist, createJSONStorage } from "zustand/middleware";
 import { normalizeMotionMode, type MotionMode } from "./motion-policy.mjs";
-import { resolveLocale, setLocale, type LocaleChoice } from "./i18n";
+import { getLocale, resolveLocale, setLocale, type LocaleChoice } from "./i18n";
 import { normalizeGraphAppearance, type GraphAppearance } from "./graph-appearance";
 import {
   normalizeTerminalAppearance,
@@ -39,6 +53,12 @@ interface SettingsState {
   monitorReady: boolean;
   setServerMonitorMinutes: (minutes: number) => Promise<void>;
   sidebarCollapsed: boolean;
+  sidebarFavorites: ViewId[];
+  quickNav: Record<QuickNavMode, ViewId[]>;
+  setQuickNav: (mode: QuickNavMode, ids: readonly ViewId[]) => void;
+  savedFilters: SavedFilter[];
+  setSavedFilters: (value: SavedFilter[]) => void;
+  setSidebarFavorites: (ids: readonly ViewId[]) => void;
   sidebarExpandedGroups: Record<string, boolean>;
   setSidebarGroupExpanded: (group: string, expanded: boolean) => void;
   /** 首页「快速开始」是否已被用户收起。 */
@@ -57,6 +77,8 @@ interface SettingsState {
   usdToCny: number | null;
   setUsdToCny: (rate: number | null) => void;
   assetLayout: "cards" | "table" | "graph";
+  tablePreferences: TablePreferences;
+  setTablePreference: (key: TableScope, value: TablePreference) => void;
   setAssetLayout: (layout: "cards" | "table" | "graph") => void;
   language: LocaleChoice;
   setLanguage: (language: LocaleChoice) => void;
@@ -131,6 +153,13 @@ export const useSettings = create<SettingsState>()(
         set({ serverMonitorMinutes: minutes });
       },
       sidebarCollapsed: false,
+      sidebarFavorites: [...DEFAULT_SIDEBAR_FAVORITES],
+      quickNav: { desktop: quickNavItems("desktop", null), web: quickNavItems("web", null) },
+      setQuickNav: (mode, ids) =>
+        set((state) => ({ quickNav: { ...state.quickNav, [mode]: quickNavItems(mode, ids) } })),
+      savedFilters: [],
+      setSavedFilters: (value) => set({ savedFilters: readSavedFilters(value) }),
+      setSidebarFavorites: (ids) => set({ sidebarFavorites: normalizeSidebarFavorites(ids) }),
       setSidebarCollapsed: (sidebarCollapsed) => set({ sidebarCollapsed }),
       sidebarExpandedGroups: {},
       setSidebarGroupExpanded: (group, expanded) =>
@@ -159,12 +188,14 @@ export const useSettings = create<SettingsState>()(
       usdToCny: null,
       setUsdToCny: (rate) => set({ usdToCny: readRate(rate) }),
       assetLayout: "cards",
+      tablePreferences: {},
+      setTablePreference: (scope, value) =>
+        set((s) => ({
+          tablePreferences: { ...s.tablePreferences, ...readTablePreferences({ [scope]: value }) },
+        })),
       setAssetLayout: (assetLayout) => set({ assetLayout }),
       language: "system",
-      setLanguage: (language) => {
-        setLocale(resolveLocale(language));
-        set({ language });
-      },
+      setLanguage: (language) => set({ language }),
       theme: "system",
       resolved: "light",
       setTheme: (theme) => set({ theme, resolved: resolveTheme(theme) }),
@@ -187,11 +218,15 @@ export const useSettings = create<SettingsState>()(
           serverMonitorMinutes: s.serverMonitorMinutes,
           language: s.language,
           assetLayout: s.assetLayout,
+          tablePreferences: s.tablePreferences,
           annualBudgets: s.annualBudgets,
           usdToCny: s.usdToCny,
           zoomPercent: s.zoomPercent,
           toolsExpanded: s.toolsExpanded,
           sidebarCollapsed: s.sidebarCollapsed,
+          sidebarFavorites: s.sidebarFavorites,
+          quickNav: s.quickNav,
+          savedFilters: s.savedFilters,
           sidebarExpandedGroups: s.sidebarExpandedGroups,
           quickStartHidden: s.quickStartHidden,
           documentListCollapsed: s.documentListCollapsed,
@@ -213,6 +248,13 @@ export const useSettings = create<SettingsState>()(
           serverMonitorMinutes: readMonitorMinutes(saved?.serverMonitorMinutes),
           toolsExpanded: saved?.toolsExpanded === true,
           sidebarCollapsed: saved?.sidebarCollapsed === true,
+          sidebarFavorites: normalizeSidebarFavorites(saved?.sidebarFavorites),
+          quickNav: {
+            desktop: quickNavItems("desktop", saved?.quickNav?.desktop),
+            web: quickNavItems("web", saved?.quickNav?.web),
+          },
+          savedFilters: readSavedFilters(saved?.savedFilters),
+          tablePreferences: readTablePreferences(saved?.tablePreferences),
           sidebarExpandedGroups: Object.fromEntries(
             ["workspace", "infrastructure", "accounts", "security"].map((key) => [
               key,
@@ -291,16 +333,28 @@ export function startThemeSync(): () => void {
   };
 }
 
-export function startLocaleSync(): () => void {
-  const apply = () => {
-    setLocale(resolveLocale(useSettings.getState().language));
-    document.documentElement.lang =
-      resolveLocale(useSettings.getState().language) === "zh" ? "zh-CN" : "en";
+export function startLocaleSync(onReady: (failed: boolean) => void): () => void {
+  let generation = 0;
+  const apply = async () => {
+    const request = ++generation;
+    let failed = false;
+    try {
+      await setLocale(resolveLocale(useSettings.getState().language));
+    } catch {
+      // 离线或更新中的服务器可能暂时取不到英文包，保留原语言和用户偏好。
+      failed = true;
+    }
+    if (generation !== request) return;
+    document.documentElement.lang = getLocale() === "zh" ? "zh-CN" : "en";
+    onReady(failed);
   };
-  apply();
-  const unsubscribe = useSettings.subscribe(apply);
+  void apply();
+  const unsubscribe = useSettings.subscribe((state, old) => {
+    if (state.language !== old.language) void apply();
+  });
   window.addEventListener("languagechange", apply);
   return () => {
+    generation++;
     unsubscribe();
     window.removeEventListener("languagechange", apply);
   };

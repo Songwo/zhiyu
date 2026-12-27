@@ -60,8 +60,10 @@ export function WorkspaceControls({
   search,
   filters,
   actions,
+  actionsId,
   className,
 }: {
+  actionsId?: string;
   search: ReactNode;
   filters?: ReactNode;
   actions?: ReactNode;
@@ -71,7 +73,11 @@ export function WorkspaceControls({
     <div className={cn("workspace-controls", className)}>
       <div className="workspace-controls-search">{search}</div>
       {filters && <div className="workspace-controls-filters">{filters}</div>}
-      {actions && <div className="workspace-controls-actions">{actions}</div>}
+      {actions && (
+        <div id={actionsId} className="workspace-controls-actions">
+          {actions}
+        </div>
+      )}
     </div>
   );
 }

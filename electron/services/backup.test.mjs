@@ -390,6 +390,37 @@ test("替换中断后重放：不覆盖快照里的原资料，并完成剩余�
   );
 });
 
+test("同一秒连续恢复仍保留两个原始快照，第二次备份中缺少的文件不会混入新资料", async (t) => {
+  const root = await tempDir(t, "repeat");
+  const source = await tempDir(t, "repeat-source");
+  const now = new Date(2026, 0, 4, 23, 59, 59);
+  await put(root, "assets.json", "old");
+  await put(root, "documents/doc-old.json", "old doc");
+  await put(source, "assets.json", "middle");
+  await put(source, "documents/doc-middle.json", "middle doc");
+  const restore = async () => {
+    const backup = await openBackup(
+      (await createBackup({ root: source, password: PASSWORD })).data,
+      PASSWORD,
+    );
+    await stageRestore({ root, backup, now });
+    return applyPendingRestore(root);
+  };
+  const first = await restore();
+  await rm(join(source, "documents", "doc-middle.json"));
+  await put(source, "assets.json", "new");
+  const second = await restore();
+  assert.notEqual(first.snapshot, second.snapshot);
+  assert.equal(await readFile(join(root, first.snapshot, "assets.json"), "utf8"), "old");
+  assert.equal(await readFile(join(root, second.snapshot, "assets.json"), "utf8"), "middle");
+  assert.equal(
+    await readFile(join(root, second.snapshot, "documents/doc-middle.json"), "utf8"),
+    "middle doc",
+  );
+  assert.equal(await readFile(join(root, "assets.json"), "utf8"), "new");
+  assert.deepEqual(await collectFiles(root), ["assets.json"]);
+});
+
 test("恢复快照只保留最近几份", async (t) => {
   const root = await tempDir(t, "snapshots");
   for (const stamp of ["20260101-000000", "20260102-000000", "20260103-000000"])

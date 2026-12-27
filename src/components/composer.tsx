@@ -2,8 +2,11 @@ import { vaultApi } from "@/lib/vault-api";
 import { X, LogIn, Pencil, ChartNoAxesCombined, ArrowLeft, Link2 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { toast } from "sonner";
-import { AccountFields, accountFromForm } from "./account-fields";
-import { CredentialFields, credentialFromForm } from "./credential-fields";
+import { accountFromForm } from "@/lib/account-record.mjs";
+import { AccountFields } from "./account-fields";
+import { credentialFromForm } from "@/lib/credential-form";
+import { domainFromForm, certificateFromForm } from "@/lib/infrastructure-form";
+import { CredentialFields } from "./credential-fields";
 import { MailLogin } from "./mail-login";
 import { SmartPaste } from "./smart-paste";
 import { AiAccountsPanel } from "./ai-accounts";
@@ -993,10 +996,21 @@ function kindFields(
       ];
     case "domain":
       return [
-        F("name", t("域名"), { span: true }),
+        F("name", t("域名"), { span: true, required: true }),
         F("registrar", t("注册商")),
         F("dns", "DNS"),
-        F("expiresAt", t("到期日 YYYY-MM-DD"), { span: true }),
+        F("expiresAt", t("到期日 YYYY-MM-DD")),
+        <Field key="autoRenew" label={t("续费方式（仅记录）")}>
+          <Select
+            aria-label={t("续费方式（仅记录）")}
+            value={form.autoRenew ?? "false"}
+            onValueChange={(value) => set("autoRenew", value)}
+            options={[
+              { value: "false", label: t("手动续费") },
+              { value: "true", label: t("自动续费") },
+            ]}
+          />
+        </Field>,
         <BillingFields key="_billing" values={form} set={set} />,
         F("tags", t("标签（逗号分隔）"), { span: true }),
         F("notes", t("说明"), { span: true, area: true }),
@@ -1056,7 +1070,7 @@ function kindFields(
       ];
     case "cert":
       return [
-        F("cn", "CN", { span: true }),
+        F("cn", "CN", { span: true, required: true }),
         // The probe needs somewhere to open a TLS connection; a wildcard CN
         // is not a host, so it can be overridden here.
         F("host", t("探测地址（留空则用 CN）")),
@@ -1142,8 +1156,9 @@ function defaults(kind: AssetKind, existing: unknown): Record<string, string> {
     case "domain":
       return {
         name: "",
-        registrar: "Cloudflare",
-        dns: "Cloudflare",
+        registrar: "",
+        dns: "",
+        autoRenew: "false",
         expiresAt: today,
         tags: "",
         notes: "",
@@ -1175,7 +1190,7 @@ function defaults(kind: AssetKind, existing: unknown): Record<string, string> {
         notes: "",
       };
     case "cert":
-      return { cn: "", issuer: "Let's Encrypt", expiresAt: today, sans: "", tags: "", notes: "" };
+      return { cn: "", issuer: "", expiresAt: today, sans: "", tags: "", notes: "" };
   }
 }
 
@@ -1193,14 +1208,6 @@ function persist(
   documentLinkTargets: ResourceRef[],
 ) {
   const s = useAppStore.getState();
-  const statusOf = (iso?: string) => {
-    if (!iso) return "online" as const;
-    const d = Math.ceil((new Date(iso).getTime() - Date.now()) / 86_400_000);
-    if (d <= 7) return "offline" as const;
-    if (d <= 21) return "warning" as const;
-    return "online" as const;
-  };
-
   switch (kind) {
     case "server": {
       const item = serverAssetFromDraft({
@@ -1217,7 +1224,7 @@ function persist(
         {
           ...item,
           expiresAt: form.expiresAt?.trim() || undefined,
-          billing: billingOf(form),
+          billing: billingOf(form, existing as Server | null),
         },
         targets,
         documentLinkTargets,
@@ -1225,21 +1232,8 @@ function persist(
       break;
     }
     case "domain": {
-      const item: Domain = {
-        id,
-        integration: (existing as Domain | null)?.integration,
-        imageDataUrl: form.imageDataUrl || "",
-        name: form.name,
-        registrar: form.registrar,
-        expiresAt: form.expiresAt,
-        dns: form.dns,
-        nameservers: ["ada.ns.cloudflare.com", "bob.ns.cloudflare.com"],
-        autoRenew: false,
-        billing: billingOf(form),
-        tags: parseTags(form.tags ?? ""),
-        status: statusOf(form.expiresAt),
-        notes: form.notes,
-      };
+      const previous = existing as Domain | null;
+      const item = domainFromForm(id, form, previous, billingOf(form, previous));
       s.upsertAssetWithRelations("domain", item, targets, documentLinkTargets);
       break;
     }
@@ -1296,7 +1290,7 @@ function persist(
             imageDataUrl: form.imageDataUrl || "",
             name: form.name,
             monthlyUsd: Number(form.monthlyUsd) || 0,
-            monthlyUsdKnown: form.monthlyUsd.trim() !== "",
+            monthlyUsdKnown: Boolean(form.monthlyUsd?.trim()),
             tags: parseTags(form.tags ?? ""),
             notes: form.notes,
           },
@@ -1314,6 +1308,8 @@ function persist(
         plan: form.plan,
         keyHint: form.keyHint,
         monthlyUsd: Number(form.monthlyUsd) || 0,
+        monthlyUsdKnown: Boolean(form.monthlyUsd?.trim()),
+        cycleDay: previous && previous.renewsAt === form.renewsAt ? previous.cycleDay : undefined,
         usagePct: usage,
         renewsAt: form.renewsAt,
         tags: parseTags(form.tags ?? ""),
@@ -1364,7 +1360,7 @@ function persist(
           tags: parseTags(form.tags ?? ""),
           imageDataUrl: form.imageDataUrl || "",
           expiresAt: form.expiresAt,
-          billing: billingOf(form),
+          billing: billingOf(form, existing as ServiceAsset | null),
           endpoint: form.endpointServer
             ? {
                 serverId: form.endpointServer,
@@ -1383,42 +1379,24 @@ function persist(
       break;
     }
     case "cert": {
-      const prev = (existing as Certificate | null) ?? null;
-      const item: Certificate = {
-        id,
-        imageDataUrl: form.imageDataUrl || "",
-        cn: form.cn,
-        issuer: form.issuer,
-        expiresAt: form.expiresAt,
-        sans: split(form.sans),
-        tags: parseTags(form.tags ?? ""),
-        status: statusOf(form.expiresAt),
-        notes: form.notes,
-        host: form.host || undefined,
-        port: Number(form.port) || undefined,
-        trusted: prev?.trusted,
-        untrustedReason: prev?.untrustedReason,
-        protocol: prev?.protocol,
-        probedAt: prev?.probedAt,
-        probeError: prev?.probeError,
-      };
+      const item = certificateFromForm(id, form, existing as Certificate | null);
       s.upsertAssetWithRelations("cert", item, targets, documentLinkTargets);
       break;
     }
   }
 }
 
-function billingOf(form: Record<string, string>): Billing | undefined {
-  return billingFromForm({
-    amount: form.billingAmount,
-    currency: form.billingCurrency,
-    cycle: form.billingCycle,
-  });
-}
-
-function split(v: string): string[] {
-  return v
-    .split(/[,，]/)
-    .map((x) => x.trim())
-    .filter(Boolean);
+function billingOf(
+  form: Record<string, string>,
+  previous?: Server | Domain | ServiceAsset | null,
+): Billing | undefined {
+  return billingFromForm(
+    {
+      amount: form.billingAmount,
+      currency: form.billingCurrency,
+      cycle: form.billingCycle,
+      expiresAt: form.expiresAt,
+    },
+    previous,
+  );
 }

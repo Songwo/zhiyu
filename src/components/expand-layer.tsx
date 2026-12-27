@@ -68,8 +68,8 @@ import { t } from "@/lib/i18n";
 import { useVault } from "@/lib/vault-state";
 import { deleteEncryptedAccount } from "@/lib/account-delete.mjs";
 import { EditorDialog } from "./ui/editor-dialog";
-import { NAV } from "./sidebar";
-import { assetEntries } from "@/lib/operations";
+import { NAV } from "@/lib/navigation";
+import { assetName } from "@/lib/operations";
 import { toast } from "sonner";
 import { TypedDeleteDialog } from "./typed-delete-dialog";
 import { cardPrivateId } from "@/lib/card-private.mjs";
@@ -124,6 +124,15 @@ function AssetDetail({ asset }: { asset: ExpandState }) {
   const parent = NAV.find((item) => item.id === view);
 
   const close = useCallback(() => setExpanded(null), [setExpanded]);
+
+  useLayoutEffect(() => {
+    // 键盘进入详情后，首个操作是返回。来自搜索或其他对话框时让原弹层先完成焦点交接。
+    if (asset.focus === "account" || document.querySelector('[role="dialog"],[role="alertdialog"]'))
+      return;
+    detailRoot.current
+      ?.querySelector<HTMLButtonElement>(".detail-back")
+      ?.focus({ preventScroll: true });
+  }, [asset.id, asset.kind, asset.focus]);
 
   useLayoutEffect(() => {
     detailRoot.current?.closest(".workspace-scroll")?.scrollTo({ top: 0, behavior: "instant" });
@@ -270,11 +279,7 @@ function AssetDetail({ asset }: { asset: ExpandState }) {
 
       {confirmDelete && !currentAccount && (
         <TypedDeleteDialog
-          name={
-            assetEntries(useAppStore.getState()).find(
-              (entry) => entry.kind === asset.kind && entry.id === asset.id,
-            )?.label ?? ""
-          }
+          name={assetName(useAppStore.getState(), asset) ?? ""}
           onClose={() => setConfirmDelete(false)}
           description={
             managedCard
@@ -307,10 +312,7 @@ function AssetDetail({ asset }: { asset: ExpandState }) {
             variant="ghost"
             size="sm"
             onClick={() => {
-              const name =
-                assetEntries(useAppStore.getState()).find(
-                  (entry) => entry.kind === asset.kind && entry.id === asset.id,
-                )?.label ?? "";
+              const name = assetName(useAppStore.getState(), asset) ?? "";
               useAppStore
                 .getState()
                 .askAgent(

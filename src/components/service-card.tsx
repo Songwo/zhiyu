@@ -2,7 +2,8 @@ import { Blocks, ExternalLink, Globe, Mail, Zap } from "lucide-react";
 import type { ServiceAsset } from "@/lib/types";
 import { t } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
-import { AssetCardTitle, openFromEvent } from "./asset-card";
+import { openFromEvent } from "@/lib/open-asset";
+import { AssetCardTitle } from "./asset-card";
 import { CardTag } from "./tag-bar";
 import { StatusBadge } from "./ui/status-badge";
 import { AssetImage } from "./image-picker";
@@ -32,21 +33,7 @@ export function ServiceCard({ data, compact = true }: { data: ServiceAsset; comp
         compact ? "asset-card-valuable card-tap cursor-pointer" : "asset-card-detail",
       )}
       data-asset-id={compact ? data.id : undefined}
-      role={compact ? "button" : undefined}
-      tabIndex={compact ? 0 : undefined}
-      aria-label={compact ? t("查看服务 {0}", data.name) : undefined}
       onClick={compact ? (event) => openFromEvent(event, "service", data.id) : undefined}
-      onKeyDown={
-        compact
-          ? (event) => {
-              if (event.target !== event.currentTarget) return;
-              if (event.key === "Enter" || event.key === " ") {
-                event.preventDefault();
-                event.currentTarget.click();
-              }
-            }
-          : undefined
-      }
     >
       <header className="flex items-start gap-3">
         <AssetImage
@@ -60,7 +47,9 @@ export function ServiceCard({ data, compact = true }: { data: ServiceAsset; comp
         />
         <div className="min-w-0 flex-1">
           <div className="flex items-center justify-between gap-2">
-            <AssetCardTitle compact={compact}>{data.name}</AssetCardTitle>
+            <AssetCardTitle compact={compact} label={t("查看服务 {0}", data.name)}>
+              {data.name}
+            </AssetCardTitle>
             <StatusBadge status={data.status} />
           </div>
           <p className="mt-1 truncate text-meta text-muted">

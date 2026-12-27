@@ -1,3 +1,13 @@
+import {
+  SETTINGS_GROUPS,
+  settingsLabel,
+  type AppearanceControl,
+  type SettingsTab,
+} from "@/lib/settings-directory";
+import { QuickNavSettings } from "./quick-nav-settings";
+import { SettingsNav } from "./settings-nav";
+import { AssetChangePrompt, ClearAssetButton } from "./asset-data-actions";
+import { exportAssetFile, useAssetImport } from "@/lib/asset-files";
 import { vaultApi } from "@/lib/vault-api";
 import {
   ArrowLeft,
@@ -14,7 +24,7 @@ import {
   X,
   type LucideIcon,
 } from "lucide-react";
-import { lazy, Suspense, useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { toast } from "sonner";
 import { Button } from "./ui/button";
 import { CalendarExport, DesktopSettings } from "./operations-panel";
@@ -37,8 +47,8 @@ import { desktop, type AppInfo } from "@/lib/desktop";
 import { isWeb } from "@/lib/web";
 import { usePresence } from "@/lib/motion";
 import { useSettings, ZOOM_PERCENTS, type ZoomPercent, type ThemeChoice } from "@/lib/settings";
-import { snapshotOf, useAppStore } from "@/lib/store";
-import { cn, downloadJson } from "@/lib/utils";
+import { useAppStore } from "@/lib/store";
+import { cn } from "@/lib/utils";
 import { useVault } from "@/lib/vault-state";
 import { t, type LocaleChoice } from "@/lib/i18n";
 import { TERMINAL_CURSORS, TERMINAL_FONTS, TERMINAL_THEMES } from "@/lib/terminal-appearance.mjs";
@@ -55,60 +65,6 @@ const IntegrationsSettings = lazy(() =>
   })),
 );
 
-type Tab =
-  | "profile"
-  | "appearance"
-  | "terminal"
-  | "monitoring"
-  | "integrations"
-  | "vault"
-  | "data"
-  | "sync"
-  | "agent"
-  | "mail-push"
-  | "extension"
-  | "storage"
-  | "about"
-  | "changelog";
-
-// 十余个设置项按用途分组，避免平铺列表难以定位。
-const TAB_GROUPS: Array<{ title: string; tabs: Array<{ id: Tab; label: string }> }> = [
-  {
-    title: "个人",
-    tabs: [
-      { id: "profile", label: "个人资料" },
-      { id: "appearance", label: "外观" },
-    ],
-  },
-  {
-    title: "连接与服务",
-    tabs: [
-      { id: "agent", label: "模型与知识库" },
-      { id: "integrations", label: "云服务与探针" },
-      { id: "monitoring", label: "监控采集" },
-      { id: "terminal", label: "终端" },
-      { id: "mail-push", label: "邮件推送" },
-      { id: "extension", label: "浏览器插件" },
-    ],
-  },
-  {
-    title: "数据与安全",
-    tabs: [
-      { id: "vault", label: "密钥库" },
-      { id: "data", label: "数据" },
-      { id: "sync", label: "同步" },
-      { id: "storage", label: "存储" },
-    ],
-  },
-  {
-    title: "关于",
-    tabs: [
-      { id: "about", label: "关于知屿" },
-      { id: "changelog", label: "更新日志" },
-    ],
-  },
-];
-
 /** 右上角的设置弹窗：所有分页同一尺寸（与「云服务与探针」一致），切换分页时窗口不跳动。 */
 export function Settings() {
   const open = useAppStore((s) => s.settingsOpen);
@@ -116,7 +72,7 @@ export function Settings() {
   const { mounted, shown } = usePresence(open, 180);
 
   useEffect(() => {
-    const show = (tab: Tab) => () => {
+    const show = (tab: SettingsTab) => () => {
       const state = useAppStore.getState();
       state.setSettingsTab(tab);
       // 已经在设置页里时就地切换分页，不再叠一层弹窗。
@@ -135,7 +91,11 @@ export function Settings() {
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && !e.defaultPrevented && !document.querySelector(".editor-dialog"))
+      if (
+        e.key === "Escape" &&
+        !e.defaultPrevented &&
+        !document.querySelector('.editor-dialog, [role="alertdialog"]')
+      )
         setOpen(false);
     };
     window.addEventListener("keydown", onKey);
@@ -217,8 +177,29 @@ export function SettingsPage() {
 }
 
 function SettingsBody({ header }: { header?: ReactNode }) {
-  const tab = useAppStore((s) => s.settingsTab) as Tab;
+  const tab = useAppStore((s) => s.settingsTab) as SettingsTab;
   const setTab = useAppStore((s) => s.setSettingsTab);
+  const focus = useAppStore((s) => s.settingsFocus);
+  const content = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (tab !== "appearance" || !focus) return;
+    // 等待页面自己的滚动复位和搜索框卸载，再定位到当前选项。
+    const frame = requestAnimationFrame(() => {
+      const state = useAppStore.getState();
+      if (state.settingsFocus !== focus || state.settingsTab !== tab) return;
+      const section = content.current?.querySelector<HTMLElement>(`[data-appearance="${focus}"]`);
+      const control =
+        section?.querySelector<HTMLButtonElement>('button[aria-pressed="true"]:enabled') ??
+        section?.querySelector<HTMLButtonElement>("button:enabled");
+      if (section && control && !state.commandOpen && (state.settingsPage || state.settingsOpen)) {
+        const target = section.offsetHeight > window.innerHeight * 0.65 ? control : section;
+        target.scrollIntoView({ behavior: "instant", block: "center", inline: "nearest" });
+        control.focus({ preventScroll: true });
+      }
+      setTab(tab);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [focus, tab, setTab]);
   return (
     <>
       <div className="settings-mobile-nav">
@@ -226,36 +207,18 @@ function SettingsBody({ header }: { header?: ReactNode }) {
           aria-label={t("设置分类")}
           value={tab}
           onValueChange={setTab}
-          options={TAB_GROUPS.flatMap((group) =>
+          options={SETTINGS_GROUPS.flatMap((group) =>
             group.tabs.map((entry) => ({
               value: entry.id,
-              label: t(isWeb() && entry.id === "mail-push" ? "提醒推送" : entry.label),
+              label: t(settingsLabel(entry, isWeb())),
               description: t(group.title),
             })),
           )}
         />
       </div>
-      <nav className="settings-nav flex min-h-0 w-40 shrink-0 flex-col gap-0.5 overflow-y-auto border-r border-line p-2">
-        <h2 className="px-3 pb-2 pt-3 text-meta font-semibold tracking-tight">{t("设置")}</h2>
-        {TAB_GROUPS.map((group) => (
-          <div key={group.title} role="group" aria-label={t(group.title)} className="mb-2">
-            <div className="settings-tab-group">{t(group.title)}</div>
-            {group.tabs.map((entry) => (
-              <button
-                key={entry.id}
-                type="button"
-                aria-current={tab === entry.id ? "page" : undefined}
-                className={cn("settings-tab", tab === entry.id && "settings-tab-on")}
-                onClick={() => setTab(entry.id)}
-              >
-                {t(isWeb() && entry.id === "mail-push" ? "提醒推送" : entry.label)}
-              </button>
-            ))}
-          </div>
-        ))}
-      </nav>
+      <SettingsNav tab={tab} select={setTab} />
 
-      <div className="settings-content min-w-0 flex-1 overflow-y-auto">
+      <div ref={content} className="settings-content min-w-0 flex-1 overflow-y-auto">
         {header}
         <div key={tab} className="settings-content-body px-6 pb-8">
           {tab === "profile" &&
@@ -318,9 +281,22 @@ function Section({ title, hint, children }: { title: string; hint?: string; chil
   );
 }
 
-function Row({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
+function Row({
+  label,
+  hint,
+  children,
+  control,
+}: {
+  label: string;
+  hint?: string;
+  children: ReactNode;
+  control?: AppearanceControl;
+}) {
   return (
-    <div className="flex items-center gap-4 border-b border-line py-3 last:border-b-0">
+    <div
+      data-appearance={control}
+      className="settings-option-row flex items-center gap-4 border-b border-line py-3 last:border-b-0"
+    >
       <div className="min-w-0 flex-1">
         <div className="text-meta font-medium">{label}</div>
         {hint && <div className="mt-0.5 text-2xs leading-relaxed text-subtle">{hint}</div>}
@@ -336,7 +312,71 @@ const THEMES: Array<{ id: ThemeChoice; label: string; icon: LucideIcon }> = [
   { id: "dark", label: "深色", icon: Moon },
 ];
 
+/** 同一份缩略图同时展示明暗配色，预览不改变文档主题，也无需加载实际资产。 */
+function ThemePreview({ mode }: { mode: ThemeChoice }) {
+  return (
+    <span className="theme-preview" aria-hidden="true">
+      {(["light", "dark"] as const).map((tone) =>
+        mode === "system" || mode === tone ? (
+          <span className="theme-sample" key={tone} data-tone={tone}>
+            <svg viewBox="0 0 212 82" fill="none" focusable="false">
+              <rect
+                x="1"
+                y="1"
+                width="210"
+                height="88"
+                rx="7"
+                fill="var(--sample-bg)"
+                stroke="var(--sample-line)"
+              />
+              <path d="M8 2H48V82H2V8Q2 2 8 2" fill="var(--sample-card)" />
+              <g fill="var(--sample-action)">
+                <rect x="9" y="10" width="8" height="8" rx="3" />
+                <rect x="6" y="26" width="37" height="10" rx="3" opacity=".16" />
+                <rect x="10" y="30" width="23" height="2" rx="1" />
+                <rect x="175" y="10" width="26" height="10" rx="3" />
+              </g>
+              <path
+                d="M22 14H35M60 15H94"
+                stroke="var(--sample-text)"
+                strokeWidth="4"
+                strokeLinecap="round"
+              />
+              <path
+                d="M11 43H34M11 54H38M11 65H30"
+                stroke="var(--sample-line)"
+                strokeWidth="3"
+                strokeLinecap="round"
+              />
+              <g fill="var(--sample-card)" stroke="var(--sample-line)" strokeWidth=".7">
+                <rect x="57" y="29" width="70" height="46" rx="5" />
+                <rect x="134" y="29" width="67" height="46" rx="5" />
+              </g>
+              <circle cx="76" cy="52" r="11" stroke="var(--sample-line)" strokeWidth="4" />
+              <path d="M76 41A11 11 0 0 1 84 60" stroke="#eca442" strokeWidth="4" />
+              <path
+                d="M96 45H115M96 52H109M96 59H113"
+                stroke="var(--sample-line)"
+                strokeWidth="3"
+                strokeLinecap="round"
+              />
+              <path
+                d="M146 64V55M157 64V45M168 64V49M179 64V39M190 64V43"
+                stroke="var(--sample-action)"
+                strokeWidth="6"
+                strokeLinecap="round"
+              />
+            </svg>
+          </span>
+        ) : null,
+      )}
+    </span>
+  );
+}
+
 function Appearance() {
+  const guideHidden = useSettings((s) => s.quickStartHidden);
+  const setGuideHidden = useSettings((s) => s.setQuickStartHidden);
   const motionMode = useSettings((s) => s.motionMode);
   const setMotionMode = useSettings((s) => s.setMotionMode);
   const [previewOpen, setPreviewOpen] = useState(false);
@@ -364,7 +404,7 @@ function Appearance() {
 
   return (
     <Section title={t("外观")}>
-      <Row label={t("语言")}>
+      <Row label={t("语言")} control="language">
         <Select
           className="w-36 text-meta"
           aria-label={t("语言")}
@@ -379,6 +419,7 @@ function Appearance() {
       </Row>
       <Row
         label={t("界面动效")}
+        control="motion"
         hint={t("完整动效自动遵循系统的减少动态效果设置，修改后立即生效。")}
       >
         <Select
@@ -393,7 +434,7 @@ function Appearance() {
           ]}
         />
       </Row>
-      <div className="flex items-center justify-between gap-3 border-b border-line py-3">
+      <div className="settings-option-row flex items-center justify-between gap-3 border-b border-line py-3">
         <span className="text-meta text-muted">{t("体验关联展开、卡片翻转与步骤衔接")}</span>
         <Button variant="outline" size="sm" onClick={() => setPreviewOpen(true)}>
           {t("预览动效")}
@@ -406,7 +447,7 @@ function Appearance() {
           </Suspense>
         </EditorDialog>
       )}
-      <div className="border-b border-line py-3">
+      <div data-appearance="zoom" className="border-b border-line py-3">
         <div className="text-meta font-medium">{t("界面大小")}</div>
         <p className="mt-1 text-2xs leading-relaxed text-muted">
           {t("调整文字与控件大小，不改变系统显示设置。")}
@@ -444,7 +485,7 @@ function Appearance() {
           </p>
         )}
       </div>
-      <div className="mt-4 grid grid-cols-3 gap-3">
+      <div className="theme-choices mt-4" data-appearance="theme">
         {THEMES.map((option) => {
           const on = theme === option.id;
           const Icon = option.icon;
@@ -456,9 +497,12 @@ function Appearance() {
               className={cn("theme-option", on && "theme-option-on")}
               onClick={() => setTheme(option.id)}
             >
-              <Icon className="size-5" strokeWidth={1.9} />
-              <span className="text-meta font-medium">{t(option.label)}</span>
-              {on && <Check className="absolute right-2.5 top-2.5 size-3.5" strokeWidth={2.6} />}
+              <ThemePreview mode={option.id} />
+              <span className="theme-caption text-meta font-medium">
+                <Icon className="size-4" strokeWidth={1.9} aria-hidden="true" />
+                <span>{t(option.label)}</span>
+                {on && <Check className="ms-auto size-4" strokeWidth={2.6} aria-hidden="true" />}
+              </span>
             </button>
           );
         })}
@@ -471,6 +515,19 @@ function Appearance() {
           )}
         </p>
       )}
+      <Row label={t("快速开始")} control="guide" hint={t("在总览显示未完成的新手步骤。")}>
+        <Select
+          className="w-36 text-meta"
+          aria-label={t("快速开始")}
+          value={guideHidden ? "hide" : "show"}
+          onValueChange={(value) => setGuideHidden(value === "hide")}
+          options={[
+            { value: "show", label: t("显示") },
+            { value: "hide", label: t("隐藏") },
+          ]}
+        />
+      </Row>
+      <QuickNavSettings />
       <DesktopSettings />
     </Section>
   );
@@ -823,9 +880,7 @@ function VaultSection() {
 
 function DataSection() {
   const bridge = desktop();
-  const resetDemo = useAppStore((s) => s.resetDemo);
-  const importSnapshot = useAppStore((s) => s.importSnapshot);
-  const log = useAppStore((s) => s.log);
+  const importer = useAssetImport();
   const [info, setInfo] = useState<AppInfo | null>(null);
 
   useEffect(() => {
@@ -866,49 +921,25 @@ function DataSection() {
       )}
       <Row
         label={t("导出 JSON")}
-        hint={t("只导出资产记录；账号密码与 SSH 凭据不会跟着出去。完整迁移请使用下方的加密备份。")}
+        hint={t("快照是明文文件，可能包含敏感字段。完整迁移请使用下方的加密备份。")}
       >
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() => {
-            const s = useAppStore.getState();
-            downloadJson("zhiyu-assets.json", snapshotOf(s));
-            log(t("已导出资产快照"));
-          }}
-        >
+        <Button variant="outline" size="sm" onClick={exportAssetFile}>
           {t("导出")}
         </Button>
       </Row>
-      <Row label={t("导入 JSON")} hint={t("会覆盖当前的全部资产记录。")}>
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() => {
-            const input = document.createElement("input");
-            input.type = "file";
-            input.accept = "application/json";
-            input.onchange = async () => {
-              const file = input.files?.[0];
-              if (!file) return;
-              try {
-                importSnapshot(JSON.parse(await file.text()));
-                log(t("已导入资产快照"));
-                toast(t("已导入"));
-              } catch {
-                toast(t("文件不是有效的资产快照"));
-              }
-            };
-            input.click();
-          }}
-        >
+      <Row label={t("导入 JSON")} hint={t("选择文件后可先对照资产数量，确认后才会替换。")}>
+        <Button variant="outline" size="sm" onClick={importer.choose}>
           {t("导入")}
         </Button>
+        {importer.pending && (
+          <AssetChangePrompt pending={importer.pending} close={importer.close} />
+        )}
       </Row>
-      <Row label={t("清空全部数据")} hint={t("只清资产记录，密钥库中的凭据不受影响。")}>
-        <Button variant="danger" size="sm" onClick={() => resetDemo()}>
-          {t("清空")}
-        </Button>
+      <Row
+        label={t("清空资产记录")}
+        hint={t("移除资产、关联、提醒和活动记录。文档和独立加密凭据保留。")}
+      >
+        <ClearAssetButton />
       </Row>
     </Section>
   );

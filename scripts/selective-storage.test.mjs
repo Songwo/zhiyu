@@ -33,6 +33,26 @@ test("切页和输入筛选词不重复写入，资产修改仍立即保存", ()
   );
 });
 
+test("读取旧版资料后只在内存补齐默认值，真实编辑会保存，远端重载重置基准", async () => {
+  const writes = [];
+  const storage = selectiveStorage({
+    getItem: () => null,
+    setItem: (key, value) => writes.push([key, value]),
+    removeItem() {},
+  });
+  const loaded = { assets: [{ id: "asset-1" }], reminders: [] };
+  storage.rememberLoaded("test", { state: loaded, version: 0 });
+  await storage.setItem("test", { state: { ...loaded }, version: 0 });
+  assert.equal(writes.length, 0);
+  const changed = { ...loaded, assets: [{ id: "asset-2" }] };
+  await storage.setItem("test", { state: changed, version: 0 });
+  assert.equal(writes.length, 1);
+  assert.equal(writes[0][1].state.assets[0].id, "asset-2");
+  storage.rememberLoaded("test", { state: loaded, version: 0 });
+  await storage.setItem("test", { state: loaded, version: 0 });
+  assert.equal(writes.length, 1);
+});
+
 test("异步保存失败后允许重试", async () => {
   let attempts = 0;
   const storage = selectiveStorage({

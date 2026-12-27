@@ -8,9 +8,9 @@ export const OVERDUE_DAYS = 30;
 /**
  * @typedef {"CNY" | "USD"} BillingCurrency
  * @typedef {"month" | "year" | "once"} BillingCycle
- * @typedef {{ amount: number, currency: BillingCurrency, cycle: BillingCycle }} Billing
+ * @typedef {{ amount: number, currency: BillingCurrency, cycle: BillingCycle, cycleDay?: number }} Billing
  * @typedef {"server" | "domain" | "cert" | "ai" | "service" | "phone"} RenewalKind
- * @typedef {{ kind: RenewalKind, id: string, name: string, date: string, billing?: Billing, demo?: boolean, fixedExpiry?: boolean, expiryReminderDays?: number | "off" }} RenewableAsset
+ * @typedef {{ kind: RenewalKind, id: string, name: string, date: string, billing?: Billing, demo?: boolean, fixedExpiry?: boolean, providerManaged?: boolean, expiryReminderDays?: number | "off" }} RenewableAsset
  * @typedef {RenewableAsset & { key: string, days: number }} RenewalEntry
  * @typedef {{ kind: RenewalKind, id: string, name: string, billing: Billing }} BilledItem
  * @typedef {{ monthly: number, yearly: number, once: number, count: number }} CurrencyTotals
@@ -25,27 +25,46 @@ export const OVERDUE_DAYS = 30;
 export function normalizeBilling(value) {
   if (!value || typeof value !== "object" || Array.isArray(value)) return undefined;
   const item = /** @type {Record<string, unknown>} */ (value);
+  if (typeof item.amount === "string" && !item.amount.trim()) return undefined;
   const amount = typeof item.amount === "string" ? Number(item.amount) : item.amount;
   if (typeof amount !== "number" || !Number.isFinite(amount) || amount < 0 || amount > 1e9)
     return undefined;
   const currency = BILLING_CURRENCIES.find((x) => x === item.currency);
   const cycle = BILLING_CYCLES.find((x) => x === item.cycle);
   if (!currency || !cycle) return undefined;
-  return { amount: Math.round(amount * 100) / 100, currency, cycle };
+  const day = item.cycleDay;
+  return {
+    amount: Math.round(amount * 100) / 100,
+    currency,
+    cycle,
+    ...(cycle !== "once" &&
+    typeof day === "number" &&
+    Number.isInteger(day) &&
+    day >= 29 &&
+    day <= 31
+      ? { cycleDay: day }
+      : {}),
+  };
 }
 
 /**
  * 表单里的三个字段转成费用；金额留空表示不记录费用。
- * @param {{ amount?: string, currency?: string, cycle?: string }} form
+ * @param {{ amount?: string, currency?: string, cycle?: string, expiresAt?: string }} form
+ * @param {{ billing?: Billing, expiresAt?: string } | null} [previous]
  * @returns {Billing | undefined}
  */
-export function billingFromForm(form) {
+export function billingFromForm(form, previous) {
   const raw = (form.amount ?? "").trim().replace(/[,，]/g, "");
   if (!raw) return undefined;
   const billing = normalizeBilling({
     amount: Number(raw),
     currency: form.currency || "CNY",
     cycle: form.cycle || "year",
+    cycleDay:
+      previous?.billing?.cycle === form.cycle &&
+      calendarDay(previous?.expiresAt) === calendarDay(form.expiresAt)
+        ? previous?.billing?.cycleDay
+        : undefined,
   });
   if (!billing) throw new Error("费用金额无效，请输入不小于 0 的数字");
   return billing;
@@ -85,13 +104,19 @@ export function daysUntilDay(day, now = new Date()) {
 
 /**
  * AI 订阅只有美元月费；未知月费（OAuth 平台没给）不算作 0。
- * @param {{ monthlyUsd?: number, monthlyUsdKnown?: boolean }} asset
+ * @param {{ monthlyUsd?: number, monthlyUsdKnown?: boolean, cycleDay?: number, oauthAccountId?: string }} asset
  * @returns {Billing | undefined}
  */
 function aiBilling(asset) {
   if (asset.monthlyUsdKnown === false) return undefined;
-  if (typeof asset.monthlyUsd !== "number" || !(asset.monthlyUsd > 0)) return undefined;
-  return normalizeBilling({ amount: asset.monthlyUsd, currency: "USD", cycle: "month" });
+  if (typeof asset.monthlyUsd !== "number" || (!asset.monthlyUsd && !asset.monthlyUsdKnown))
+    return undefined;
+  return normalizeBilling({
+    amount: asset.monthlyUsd,
+    currency: "USD",
+    cycle: "month",
+    cycleDay: asset.oauthAccountId ? undefined : asset.cycleDay,
+  });
 }
 
 /**
@@ -128,6 +153,7 @@ export function renewableAssets(snapshot) {
       ...(billing ? { billing } : {}),
       ...(x.demo ? { demo: true } : {}),
       ...(x.card ? { fixedExpiry: true } : {}),
+      ...(kind === "ai" && x.oauthAccountId ? { providerManaged: true } : {}),
     });
   };
   for (const x of snapshot.servers ?? [])
@@ -160,12 +186,25 @@ export function renewableAssets(snapshot) {
  * @param {{ withinDays?: number, now?: Date }} [options]
  * @returns {RenewalEntry[]}
  */
-export function renewalTimeline(snapshot, { withinDays = 90, now = new Date() } = {}) {
-  return renewableAssets(snapshot)
-    .filter((x) => x.date)
-    .map((x) => ({ ...x, key: `${x.kind}:${x.id}`, days: daysUntilDay(x.date, now) }))
-    .filter((x) => x.days >= -OVERDUE_DAYS && x.days <= withinDays)
-    .sort((a, b) => a.date.localeCompare(b.date) || a.name.localeCompare(b.name));
+export function renewalTimeline(snapshot, options = {}) {
+  return timelineFromAssets(renewableAssets(snapshot), options);
+}
+
+/**
+ * 渲染进程可复用已规范化的清单。托盘、导出等单次调用继续走原有入口。
+ * @param {RenewableAsset[]} assets
+ * @param {{ withinDays?: number, now?: Date }} [options]
+ * @returns {RenewalEntry[]}
+ */
+export function timelineFromAssets(assets, { withinDays = 90, now = new Date() } = {}) {
+  const out = [];
+  for (const x of assets) {
+    if (!x.date) continue;
+    const days = daysUntilDay(x.date, now);
+    if (days >= -OVERDUE_DAYS && days <= withinDays)
+      out.push({ ...x, key: `${x.kind}:${x.id}`, days });
+  }
+  return out.sort((a, b) => a.date.localeCompare(b.date) || a.name.localeCompare(b.name));
 }
 
 /**
@@ -175,11 +214,19 @@ export function renewalTimeline(snapshot, { withinDays = 90, now = new Date() } 
  * @param {{ from: string, to: string, now?: Date }} range 日历日 YYYY-MM-DD
  * @returns {(RenewalEntry & { projected: boolean })[]}
  */
-export function renewalCalendar(snapshot, { from, to, now = new Date() }) {
+export function renewalCalendar(snapshot, range) {
+  return calendarFromAssets(renewableAssets(snapshot), range);
+}
+
+/**
+ * @param {RenewableAsset[]} assets
+ * @param {{ from: string, to: string, now?: Date }} range
+ */
+export function calendarFromAssets(assets, { from, to, now = new Date() }) {
   /** @type {(RenewalEntry & { projected: boolean })[]} */
   const out = [];
-  for (const x of renewableAssets(snapshot)) {
-    if (!x.date) continue;
+  for (const x of assets) {
+    if (!x.date || x.date > to) continue;
     const step = x.fixedExpiry
       ? 0
       : x.billing?.cycle === "month"
@@ -187,9 +234,15 @@ export function renewalCalendar(snapshot, { from, to, now = new Date() }) {
         : x.billing?.cycle === "year"
           ? 12
           : 0;
-    // 最多推算 50 年，避免很早以前的到期日在长区间里空转。
-    for (let n = 0; n <= 600; n++) {
-      const date = n === 0 ? x.date : addMonths(x.date, step * n);
+    if (!step && x.date < from) continue;
+    // 直接跳到窗口所在的周期。仍从原始日期推算，保留月底和闰日规则。
+    const months =
+      (Number(from.slice(0, 4)) - Number(x.date.slice(0, 4))) * 12 +
+      Number(from.slice(5, 7)) -
+      Number(x.date.slice(5, 7));
+    const first = step && months > 0 ? Math.ceil(months / step) : 0;
+    for (let n = first; n <= 600; n++) {
+      const date = n === 0 ? x.date : addMonths(x.date, step * n, x.billing?.cycleDay);
       if (date > to) break;
       if (date >= from)
         out.push({
@@ -206,17 +259,31 @@ export function renewalCalendar(snapshot, { from, to, now = new Date() }) {
 }
 
 /**
+ * 仅在短月的最后一天记录被截短的原扣费日。手工输入的 2 月 28 日仍按 28 日续费。
+ * @param {string} day
+ * @param {number} [preferred]
+ */
+export function shortMonthDay(day, preferred) {
+  if (!preferred || !Number.isInteger(preferred) || preferred < 29 || preferred > 31) return;
+  const [year, month, date] = day.split("-").map(Number);
+  if (date < preferred && new Date(Date.UTC(year, month, 0)).getUTCDate() === date)
+    return preferred;
+}
+
+/**
  * 按月推算日历日；目标月份没有这一天时取当月最后一天（1 月 31 日 → 2 月 28/29 日）。
  * @param {string} day
  * @param {number} months
+ * @param {number} [preferred]
  */
-function addMonths(day, months) {
+export function addMonths(day, months, preferred) {
   const [year, month, date] = day.split("-").map(Number);
   const index = year * 12 + (month - 1) + months;
   const y = Math.floor(index / 12);
   const m = index % 12;
   const last = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
-  return [y, String(m + 1).padStart(2, "0"), String(Math.min(date, last)).padStart(2, "0")].join(
+  const due = shortMonthDay(day, preferred) ?? date;
+  return [y, String(m + 1).padStart(2, "0"), String(Math.min(due, last)).padStart(2, "0")].join(
     "-",
   );
 }
@@ -242,13 +309,21 @@ const cents = (/** @type {number} */ n) => Math.round(n * 100) / 100;
  * @returns {SpendSummary}
  */
 export function spendSummary(snapshot) {
+  return spendFromAssets(renewableAssets(snapshot));
+}
+
+/**
+ * @param {RenewableAsset[]} assets
+ * @returns {SpendSummary}
+ */
+export function spendFromAssets(assets) {
   /** @type {Record<BillingCurrency, CurrencyTotals>} */
   const byCurrency = { CNY: emptyTotals(), USD: emptyTotals() };
   let unpriced = 0;
-  for (const x of renewableAssets(snapshot)) {
+  for (const x of assets) {
     if (!x.billing) {
       // 证书大多免费，不算“漏填费用”。
-      if (x.kind !== "cert" && x.date) unpriced += 1;
+      if (x.kind !== "cert" && !x.fixedExpiry && x.date) unpriced += 1;
       continue;
     }
     const totals = byCurrency[x.billing.currency];
@@ -286,15 +361,38 @@ export function combinedInCny(summary, usdToCny) {
 }
 
 /**
- * 时间线窗口内到期项目的费用合计（每项按一次续费计），分币种。
+ * 一次性费用和卡片的有效期仍在日历里展示，但没有对应的周期扣费。
+ * @param {Pick<RenewableAsset, "billing" | "fixedExpiry">} entry
+ * @returns {Billing | undefined}
+ */
+export function recurringCharge(entry) {
+  return entry.fixedExpiry || entry.billing?.cycle === "once" ? undefined : entry.billing;
+}
+
+/**
+ * 总览、日历和时间线共用，以分累加。已填写的 0 元也算有价格。
+ * @param {(RenewalEntry & {projected?:boolean})[]} entries
+ */
+export function renewalCosts(entries) {
+  const amounts = { CNY: 0, USD: 0 };
+  let priced = 0;
+  let projected = 0;
+  for (const entry of entries) {
+    const charge = recurringCharge(entry);
+    if (!charge) continue;
+    amounts[charge.currency] += Math.round(charge.amount * 100);
+    priced++;
+    if (entry.projected) projected++;
+  }
+  return { CNY: amounts.CNY / 100, USD: amounts.USD / 100, priced, projected };
+}
+
+/**
  * @param {RenewalEntry[]} entries
- * @returns {Record<BillingCurrency, number>}
  */
 export function dueTotals(entries) {
-  /** @type {Record<BillingCurrency, number>} */
-  const out = { CNY: 0, USD: 0 };
-  for (const x of entries) if (x.billing) out[x.billing.currency] += x.billing.amount;
-  return { CNY: cents(out.CNY), USD: cents(out.USD) };
+  const { CNY, USD } = renewalCosts(entries);
+  return { CNY, USD };
 }
 
 /**

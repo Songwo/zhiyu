@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { FileUp, Loader2, X } from "lucide-react";
 import { toast } from "sonner";
-import { importMarkdownFiles, type ImportResult } from "@/lib/markdown-import.mjs";
+import type { ImportResult } from "@/lib/markdown-import.mjs";
 import { useDocuments } from "@/lib/documents";
 import { useAppStore } from "@/lib/store";
 import { useSettings } from "@/lib/settings";
@@ -32,6 +32,7 @@ export function GlobalMarkdownImport() {
     setProgress({ done: 0, total: files.length });
     try {
       if (!useDocuments.getState().loaded) await useDocuments.getState().load();
+      const { importMarkdownFiles } = await import("@/lib/markdown-import.mjs");
       const result = await importMarkdownFiles(
         files,
         (document) => useDocuments.getState().create([], document),

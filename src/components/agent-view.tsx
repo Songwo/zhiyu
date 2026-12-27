@@ -55,7 +55,8 @@ import { Markdown } from "./markdown";
 import type { Source, WorkspaceProposal, WorkspaceAccessRequest } from "@/lib/agent-client";
 import { useConversations, type Message } from "@/lib/conversations";
 import { accountId, credentialId } from "@/lib/desktop";
-import { attentionOf, chipClass, dotClass, KIND_LABEL } from "@/lib/status";
+import { chipClass, dotClass, KIND_LABEL } from "@/lib/status";
+import { useAttention } from "@/lib/use-attention";
 import { assetEntries } from "@/lib/operations";
 import { useAppStore } from "@/lib/store";
 import { mergeSnapshotChange } from "@/lib/snapshot-merge";
@@ -669,7 +670,7 @@ function Welcome({ onPick }: { onPick: (q: string, changes?: boolean) => void })
       certs: s.certs,
     })),
   );
-  const attention = useAppStore(useShallow(attentionOf)).total;
+  const attention = useAttention().total;
   const groups = useMemo(() => {
     const pad = (n: number) => String(n).padStart(2, "0");
     const key = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -733,7 +734,7 @@ function Welcome({ onPick }: { onPick: (q: string, changes?: boolean) => void })
     ];
   }, [data, attention]);
   return (
-    <div className="stagger-in agent-welcome mx-auto max-w-2xl pt-6">
+    <div className="agent-welcome mx-auto max-w-2xl pt-6">
       <LogoMark className="size-10" />
       <h2 className="mt-4 text-xl font-semibold tracking-tight">{t("问问你自己的资产")}</h2>
       <p className="mt-2 text-meta leading-relaxed text-muted">

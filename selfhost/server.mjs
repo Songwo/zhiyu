@@ -15,11 +15,12 @@
 import { createServer } from "node:http";
 import { createHash, randomBytes, scrypt, timingSafeEqual } from "node:crypto";
 import { mkdir, readFile, rm, stat } from "node:fs/promises";
-import { extname, join, normalize, resolve, sep } from "node:path";
+import { extname, join, normalize, relative, resolve, sep } from "node:path";
+import { assetVariant, hashedAsset } from "./static-assets.mjs";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { normalizeSnapshotImages } from "../electron/services/image-data.mjs";
-import { DocumentsStore } from "../electron/services/documents.mjs";
+import { DocumentsStore, validDocumentId } from "../electron/services/documents.mjs";
 import {
   isResourceRef,
   snapshotResourceKeys,
@@ -45,6 +46,8 @@ import {
 } from "./security.mjs";
 import { createServerSecureStorage } from "./secure-storage.mjs";
 import { writeAtomic } from "./atomic-write.mjs";
+import { dashboardStore, validLayout } from "./dashboard-store.mjs";
+import { createRestoreGuard, workspaceVersion } from "./restore-guard.mjs";
 import {
   BACKUP_LIMITS,
   applyPendingRestore,
@@ -52,6 +55,7 @@ import {
   createBackup,
   openBackup,
   stageRestore,
+  summarizeWorkspace,
 } from "../electron/services/backup.mjs";
 
 const derive = promisify(scrypt);
@@ -148,6 +152,8 @@ function assertVaultDoc(doc) {
 export async function createWebServer({
   root = resolve(process.env.ZHIYU_DATA ?? "./zhiyu-data"),
   staticDir = resolve(HERE, "../dist-web"),
+  renderer,
+  dashboardConfig,
   secureCookie = process.env.ZHIYU_SECURE_COOKIE === "1",
   trustProxy = process.env.ZHIYU_TRUST_PROXY === "1",
   setupToken = process.env.ZHIYU_SETUP_TOKEN,
@@ -167,6 +173,7 @@ export async function createWebServer({
   const serverDir = join(root, "server");
   await mkdir(workspace, { recursive: true });
   await mkdir(serverDir, { recursive: true, mode: 0o700 });
+  const dashboard = await dashboardStore(serverDir, dashboardConfig);
   // 上次恢复中途退出时，先把暂存的恢复做完。
   await applyPendingRestore(workspace).catch((error) => log.error("restore:apply", error.message));
 
@@ -202,20 +209,20 @@ export async function createWebServer({
     for (const stream of streams) stream.res.write(frame);
   };
   /** 服务器自己改资料（Cloudflare 同步、AI 助手的修改建议）时，与浏览器保存走同一个队列。 */
-  const mutateAssets = (mutate) =>
-    serial(async () => {
-      const raw = await readJson(files.store);
-      const before = raw?.state && typeof raw.state === "object" ? raw.state : (raw ?? {});
-      const next = await mutate(before);
-      await assertDocumentLinks(next, documents);
-      await writeAtomic(
-        files.store,
-        JSON.stringify({ ...(raw ?? {}), state: next, version: raw?.version ?? 0 }),
-      );
-      currentSnapshot = next;
-      emit("assets:changed", {});
-      return { before, snapshot: next };
-    });
+  const mutateAssetsLocked = async (mutate) => {
+    const raw = await readJson(files.store);
+    const before = raw?.state && typeof raw.state === "object" ? raw.state : (raw ?? {});
+    const next = await mutate(before);
+    await assertDocumentLinks(next, documents);
+    await writeAtomic(
+      files.store,
+      JSON.stringify({ ...(raw ?? {}), state: next, version: raw?.version ?? 0 }),
+    );
+    currentSnapshot = next;
+    emit("assets:changed", {});
+    return { before, snapshot: next };
+  };
+  const mutateAssets = (mutate) => serial(() => mutateAssetsLocked(mutate));
   const monitor = hostStats ?? new HostStats({ dataDir: root });
   const stopSampling = sampleHost ? monitor.start() : () => {};
   const secureStorage = createServerSecureStorage(join(serverDir, "secure.key"));
@@ -224,7 +231,13 @@ export async function createWebServer({
     serverDir,
     root,
     version: VERSION,
-    documents: () => documents,
+    documents: () => ({
+      get: (id) => documents.get(id),
+      list: () => documents.list(),
+      listMetadata: () => documents.listMetadata(),
+      save: (doc, options) => serial(() => documents.save(doc, options)),
+      remove: (id) => serial(() => documents.remove(id)),
+    }),
     getSnapshot: () => currentSnapshot,
     mutateAssets,
     emit,
@@ -261,6 +274,7 @@ export async function createWebServer({
   let account = await readJson(files.account);
   const sessions = new Map(Object.entries((await readJson(files.sessions)) ?? {}));
   const guard = new LoginGuard();
+  const restoreGuard = createRestoreGuard();
   let securityLog = (await readJson(files.securityLog).catch(() => null)) ?? [];
   // 正在设置的两步验证密钥：确认验证码正确之前只在内存里，不落盘。
   let pendingTotp = null;
@@ -499,7 +513,37 @@ export async function createWebServer({
     }
   }
 
-  async function serveStatic(res, dir, path, { csp = APP_CSP, fallback = "index.html" } = {}) {
+  async function readRestore(req, session, confirm) {
+    const password = Buffer.from(
+      String(req.headers["x-zhiyu-backup-password"] ?? ""),
+      "base64",
+    ).toString("utf8");
+    const data = await body(req, RESTORE_LIMIT);
+    const digest = sha256(data);
+    const ticket = req.headers["x-zhiyu-restore-ticket"];
+    const expected = confirm ? restoreGuard.consume(session.key, ticket, digest) : null;
+    if (confirm && !expected) throw new HttpError(409, "备份文件或预览已失效，请重新读取备份。");
+    const backup = await openBackup(data, password).catch((error) => {
+      throw new HttpError(400, error.message);
+    });
+    // 备份可原样收录已损坏的本地文件。不要让无法读取的核心资料覆盖正常工作区。
+    for (const name of ["assets.json", "vault.enc"]) {
+      if (!backup.files.has(name)) continue;
+      try {
+        const value = JSON.parse(backup.files.get(name).toString("utf8"));
+        if (name === "vault.enc") assertVaultDoc(value);
+        else {
+          const state = value?.state ?? value;
+          if (!state || typeof state !== "object" || Array.isArray(state)) throw Error();
+        }
+      } catch {
+        throw new HttpError(400, `备份中的 ${name} 无法读取，未替换任何资料。`);
+      }
+    }
+    return { backup, digest, expected };
+  }
+
+  async function serveStatic(req, res, dir, path, { csp = APP_CSP, fallback = "index.html" } = {}) {
     const clean = normalize(decodeURIComponent(path)).replace(/^([/\\])+/, "");
     let file = resolve(dir, clean || fallback);
     if (!file.startsWith(resolve(dir) + sep) && file !== resolve(dir))
@@ -511,14 +555,28 @@ export async function createWebServer({
       info = await stat(file).catch(() => null);
       if (!info?.isFile()) throw new HttpError(503, "网页文件尚未构建，请先运行 npm run web:build");
     }
-    const type = MIME[extname(file)] ?? "application/octet-stream";
+    const extension = extname(file);
+    if (extension === ".br" || extension === ".gz") throw new HttpError(404, "Not found");
+    const type = MIME[extension] ?? "application/octet-stream";
+    const immutable = dir === staticDir && hashedAsset(relative(dir, file));
+    if (immutable && (extension === ".js" || extension === ".css")) {
+      res.setHeader("Vary", "Accept-Encoding");
+      const chosen = await assetVariant(file, info, req.headers["accept-encoding"]);
+      if (!chosen) throw new HttpError(406, "Not acceptable");
+      if (chosen.encoding) res.setHeader("Content-Encoding", chosen.encoding);
+      file = chosen.file;
+      info = chosen.info;
+    }
+    if (dir === staticDir && extension === ".html") {
+      res.setHeader("Link", "</api/web/store>; rel=preload; as=fetch; crossorigin=anonymous");
+    }
     res.writeHead(200, {
       "Content-Type": type,
+      "Content-Length": info.size,
       "Content-Security-Policy": csp,
-      "Cache-Control":
-        extname(file) === ".html" ? "no-cache" : "public, max-age=31536000, immutable",
+      "Cache-Control": immutable ? "public, max-age=31536000, immutable" : "no-cache",
     });
-    res.end(await readFile(file));
+    res.end(req.method === "HEAD" ? undefined : await readFile(file));
   }
 
   const routes = {
@@ -612,6 +670,15 @@ export async function createWebServer({
   };
 
   const authed = {
+    "GET /api/web/dashboard": async (_req, res) => send(res, 200, await dashboard.get()),
+    "PUT /api/web/dashboard": async (req, res) => {
+      const input = await json(req, PUBLIC_BODY_LIMIT);
+      if (!validLayout(input)) throw new HttpError(400, "总览布局无效");
+      const saved = await dashboard.put(input);
+      if (!saved) throw new HttpError(409, "总览布局已在其他设备更新");
+      send(res, 200, saved);
+    },
+
     "GET /api/web/session": async (req, res, session) =>
       send(res, 200, { username: session.username, version: VERSION }),
 
@@ -766,6 +833,10 @@ export async function createWebServer({
       send(res, 200, { ok: true });
     },
 
+    // Focus and timer checks only need a revision. Avoid decoding and transferring assets.
+    "GET /api/web/store/revision": async (_req, res) =>
+      serial(async () => send(res, 200, { revision: await fileRevision(files.store) })),
+
     "GET /api/web/store": async (req, res) =>
       serial(async () => {
         const raw = await readFile(files.store).catch((e) =>
@@ -882,19 +953,42 @@ export async function createWebServer({
       res.end(data);
     },
 
-    "POST /api/web/restore": async (req, res) => {
-      const password = Buffer.from(
-        String(req.headers["x-zhiyu-backup-password"] ?? ""),
-        "base64",
-      ).toString("utf8");
-      const data = await body(req, RESTORE_LIMIT);
-      const backup = await openBackup(data, password).catch((error) => {
-        throw new HttpError(400, error.message);
+    "POST /api/web/restore/preview": async (req, res, session) => {
+      const { backup, digest } = await readRestore(req, session, false);
+      await serial(async () => {
+        if (sessionOf(req)?.key !== session.key) throw new HttpError(401, "请先登录");
+        const { version, documents } = await workspaceVersion(workspace);
+        let current = null;
+        try {
+          current = summarizeWorkspace(
+            await readSnapshotFile(),
+            documents,
+            await readJson(files.vault),
+          );
+        } catch (error) {
+          // 当前资料损坏时仍应允许恢复，不以 0 冒充无法统计的数目。
+          if (!(error instanceof SyntaxError)) throw error;
+        }
+        const ticket = restoreGuard.issue(session.key, digest, version);
+        send(res, 200, { ticket, current, preview: backup.preview });
       });
+    },
+
+    "POST /api/web/restore": async (req, res, session) => {
+      const { backup, expected } = await readRestore(req, session, true);
       const result = await serial(async () => {
+        if (sessionOf(req)?.key !== session.key) throw new HttpError(401, "请先登录");
+        if (
+          expected.expires <= Date.now() ||
+          (await workspaceVersion(workspace)).version !== expected.version
+        )
+          throw new HttpError(409, "预览已过期或服务器资料已更新，请重新读取备份并核对。");
+        restoreGuard.clear();
         // 备份里带着明文的系统加密凭据时，改用这台服务器的密钥重新加密。
         await stageRestore({ root: workspace, backup, secureStorage });
         const applied = await applyPendingRestore(workspace);
+        if (applied?.status !== "applied")
+          throw new HttpError(500, "未完成恢复，请检查服务器上的资料。");
         documents = new DocumentsStore(join(workspace, "documents"));
         currentSnapshot = await readSnapshotFile().catch(() => ({}));
         emit("assets:changed", {});
@@ -931,7 +1025,7 @@ export async function createWebServer({
   }
 
   async function documentRoute(req, res, id) {
-    if (!/^[A-Za-z0-9._-]{1,200}$/.test(id)) throw new HttpError(400, "文档标识无效");
+    if (!validDocumentId(id)) throw new HttpError(400, "文档标识无效");
     if (req.method === "GET") return send(res, 200, await documents.get(id));
     if (req.method === "PUT") {
       const doc = await json(req);
@@ -941,9 +1035,11 @@ export async function createWebServer({
         (typeof doc.expectedRevision !== "string" || !/^[a-f0-9]{64}$/.test(doc.expectedRevision))
       )
         throw new HttpError(400, "文档版本无效");
-      const saved = await documents.save(doc, { expectedRevision: doc.expectedRevision });
-      emit("documents:changed", { document: saved });
-      return send(res, 200, saved);
+      return serial(async () => {
+        const saved = await documents.save(doc, { expectedRevision: doc.expectedRevision });
+        emit("documents:changed", { document: saved });
+        return send(res, 200, saved);
+      });
     }
     if (req.method === "PATCH") {
       const input = await json(req);
@@ -962,15 +1058,17 @@ export async function createWebServer({
       });
     }
     if (req.method === "DELETE") {
-      await documents.remove(id);
-      await mutateAssets((snapshot) => ({
-        ...snapshot,
-        links: (snapshot.links ?? []).filter(
-          (link) => ![link.from, link.to].some((ref) => ref.kind === "document" && ref.id === id),
-        ),
-      }));
-      emit("documents:changed", { removedId: id });
-      return send(res, 200, { ok: true });
+      return serial(async () => {
+        await documents.remove(id);
+        await mutateAssetsLocked((snapshot) => ({
+          ...snapshot,
+          links: (snapshot.links ?? []).filter(
+            (link) => ![link.from, link.to].some((ref) => ref.kind === "document" && ref.id === id),
+          ),
+        }));
+        emit("documents:changed", { removedId: id });
+        return send(res, 200, { ok: true });
+      });
     }
     throw new HttpError(405, "Method not allowed");
   }
@@ -1019,15 +1117,23 @@ export async function createWebServer({
         res.writeHead(302, { Location: "/" });
         return res.end();
       }
-      return serveStatic(res, join(HERE, "public"), path === "/login" ? "login.html" : path, {
+      return serveStatic(req, res, join(HERE, "public"), path === "/login" ? "login.html" : path, {
         csp: "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; frame-ancestors 'none'; form-action 'self'",
       });
     }
     if (!sessionOf(req)) {
-      res.writeHead(302, { Location: "/login", "Cache-Control": "no-store" });
+      // Only a single view name may survive sign-in. No query, hostname or asset identifier.
+      const target =
+        renderer && /^\/[a-z]{1,20}$/.test(path) ? "/login#" + path.slice(1) : "/login";
+      res.writeHead(302, { Location: target, "Cache-Control": "no-store" });
       return res.end();
     }
-    return serveStatic(res, staticDir, path);
+    if (renderer) {
+      if (path.startsWith("/brands/") || path.startsWith("/brand/"))
+        return serveStatic(req, res, join(HERE, "../public"), path);
+      return renderer.render(req, res, APP_CSP);
+    }
+    return serveStatic(req, res, staticDir, path);
   }
 
   const server = createServer((req, res) => {
@@ -1050,6 +1156,8 @@ export async function createWebServer({
   server.maxHeadersCount = 100;
   if (schedulePush) server.on("close", push.start());
   server.on("close", () => {
+    void dashboard.close?.();
+    void renderer?.close();
     syncHost.stop();
     stopSampling();
     bridge.stop();
@@ -1072,8 +1180,18 @@ export async function createWebServer({
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const port = Number(process.env.ZHIYU_PORT ?? 8848);
-  const host = process.env.ZHIYU_HOST ?? "0.0.0.0";
-  const { server, root, security } = await createWebServer();
+  const useNext = process.argv.includes("--next");
+  const host = process.env.ZHIYU_HOST ?? (useNext ? "127.0.0.1" : "0.0.0.0");
+  const renderer = useNext
+    ? await (await import("./next-renderer.mjs")).createNextRenderer()
+    : undefined;
+  const { server, root, security } = await createWebServer({
+    renderer,
+    dashboardConfig: {
+      url: process.env.ZHIYU_DASHBOARD_DATABASE_URL,
+      workspace: process.env.ZHIYU_DASHBOARD_ID,
+    },
+  });
   server.listen(port, host, () => {
     console.log(`[知屿] 网页版 ${VERSION} 已启动：http://${host}:${port}  资料目录 ${root}`);
     const exposed = !/^(127\.|localhost|::1)/.test(host);

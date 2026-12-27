@@ -128,18 +128,42 @@
   border-radius: 8px;
 }
 .ops-track {
-  margin: 18px 0 10px;
+  margin: 14px 0 6px;
+}
+.ops-legend {
+  gap: 2px 6px;
+}
+.ops-legend button {
+  min-height: 32px;
+  padding: 0 6px;
+  border-radius: 8px;
+}
+.ops-legend button:hover,
+.ops-legend button[aria-pressed="true"] {
+  background: var(--color-selected);
+  color: var(--color-ink);
+}
+.ops-legend button[aria-pressed="true"] {
+  font-weight: 600;
+  box-shadow: inset 0 0 0 1px var(--color-line);
+}
+.ops-date {
+  font-size: 12px;
+  color: var(--color-muted);
+}
+.ops-date[data-urgent="true"] {
+  color: color-mix(in srgb, var(--color-crit) 72%, var(--color-ink));
 }
 .ops-track i:nth-child(1),
-.ops-legend span:nth-child(1)::before {
+.ops-legend button:nth-child(1)::before {
   background: var(--color-ok);
 }
 .ops-track i:nth-child(2),
-.ops-legend span:nth-child(2)::before {
+.ops-legend button:nth-child(2)::before {
   background: var(--color-crit);
 }
 .ops-track i:nth-child(3),
-.ops-legend span:nth-child(3)::before {
+.ops-legend button:nth-child(3)::before {
   background: var(--color-subtle);
 }
 .ops-legend,
@@ -147,7 +171,7 @@
 .asset-brief {
   flex-wrap: wrap;
 }
-.ops-legend span::before {
+.ops-legend button::before {
   content: "";
   display: inline-block;
   width: 7px;
@@ -157,7 +181,7 @@
 }
 .ops-filters {
   gap: 4px;
-  margin: 12px 0;
+  margin: 6px 0 12px;
 }
 .ops-filters button {
   font-size: 12px;
@@ -202,6 +226,10 @@
 .ops-event {
   font-size: 13px;
   overflow-wrap: anywhere;
+}
+.ops-event > span:first-child {
+  flex: 1 1 10rem;
+  min-width: 0;
 }
 .asset-brief {
   padding: 10px 14px;

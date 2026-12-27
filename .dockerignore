@@ -4,6 +4,7 @@ release
 dist
 dist-desktop
 dist-web
+web-next/.next
 .output
 .vinxi
 screenshots

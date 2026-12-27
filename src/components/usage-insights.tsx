@@ -130,7 +130,7 @@ export function UsageInsights({
         </div>
         <div className="usage-filters">
           <Select
-            aria-label="用量类型"
+            aria-label={t("用量类型")}
             value={category}
             onValueChange={(value) => select("category", value)}
             options={[
@@ -139,7 +139,7 @@ export function UsageInsights({
             ]}
           />
           <Select
-            aria-label="来源筛选"
+            aria-label={t("来源筛选")}
             value={source}
             onValueChange={(value) => select("source", value)}
             options={[
@@ -148,7 +148,7 @@ export function UsageInsights({
             ]}
           />
           <Select
-            aria-label="时间范围"
+            aria-label={t("时间范围")}
             value={period}
             onValueChange={(value) => select("period", value)}
             options={[
@@ -159,7 +159,7 @@ export function UsageInsights({
             ]}
           />
           <Select
-            aria-label="模型筛选"
+            aria-label={t("模型筛选")}
             value={model}
             onValueChange={(value) => select("model", value)}
             disabled={!models.length}
@@ -379,7 +379,7 @@ export function UsageInsights({
             <Button
               size="icon-sm"
               variant="ghost"
-              aria-label="上一页用量"
+              aria-label={t("上一页用量")}
               disabled={currentPage === 0}
               onClick={() => setPage(currentPage - 1)}
             >
@@ -391,7 +391,7 @@ export function UsageInsights({
             <Button
               size="icon-sm"
               variant="ghost"
-              aria-label="下一页用量"
+              aria-label={t("下一页用量")}
               disabled={currentPage === lastPage}
               onClick={() => setPage(currentPage + 1)}
             >

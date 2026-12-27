@@ -474,11 +474,15 @@ function PhoneEditor({ record, onClose }: { record?: PhoneNumber; onClose: () =>
           id,
           createdAt: record?.createdAt ?? now,
           updatedAt: now,
-          billing: billingFromForm({
-            amount: billingAmount,
-            currency: billingCurrency,
-            cycle: billingCycle,
-          }),
+          billing: billingFromForm(
+            {
+              amount: billingAmount,
+              currency: billingCurrency,
+              cycle: billingCycle,
+              expiresAt: fields.expiresAt,
+            },
+            record,
+          ),
         },
         targets,
         Boolean(record),

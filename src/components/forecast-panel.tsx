@@ -1,46 +1,33 @@
-import { useMemo, useState } from "react";
-import { ChartColumn, ChevronDown, Pencil } from "lucide-react";
+import { PagedItems } from "./ui/paged-items";
+import { useRenewalModel } from "@/lib/renewal-context";
+import { useState } from "react";
+import { ChartColumn, Pencil } from "lucide-react";
 import { useSettings } from "@/lib/settings";
 import { useAppStore } from "@/lib/store";
-import { useLocalDay } from "@/lib/use-local-day";
 import { formatMoney, formatBilling } from "@/lib/billing";
 import { t, intlLocale } from "@/lib/i18n";
-import { forecast, recordedSpending, type CostSnapshot } from "@/lib/forecast";
+import { RenewalHistory } from "./renewal-history";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
 import type { BillingCurrency } from "@/lib/types";
 import type { RenewalKind } from "../../electron/services/renewals.mjs";
-import { openFromEvent } from "./asset-card";
+import { openFromEvent } from "@/lib/open-asset";
 import { toast } from "sonner";
 import "./insights.css";
 
-export function ForecastPanel({
-  snapshot,
-  compact = false,
-}: {
-  snapshot: CostSnapshot;
-  compact?: boolean;
-}) {
+export function ForecastPanel({ compact = false }: { compact?: boolean }) {
   const hydrated = useAppStore((s) => s.hydrated);
-  const today = useLocalDay();
+  const model = useRenewalModel();
+  const today = model.today;
   const [choice, choose] = useState<BillingCurrency>();
   const budgets = useSettings((s) => s.annualBudgets);
-  const forecasts = useMemo(
-    () => ({ CNY: forecast(snapshot, today, "CNY"), USD: forecast(snapshot, today, "USD") }),
-    [snapshot, today],
-  );
+  const forecasts = model.forecasts();
   const currency =
     choice ??
     (!forecasts.CNY.subscriptions.length && forecasts.USD.subscriptions.length ? "USD" : "CNY");
   const { plan, subscriptions, annual, undated } = forecasts[currency];
   const [month, setMonth] = useState("");
   const [editing, edit] = useState(false);
-  const [more, setMore] = useState(false);
-  const activity = useAppStore((s) => s.activity);
-  const history = useMemo(
-    () => recordedSpending(activity, today, currency),
-    [activity, today, currency],
-  );
   const budget = budgets[currency];
   const money = (n: number) => formatMoney(n, currency);
   const peak = Math.max(...plan.map((x) => x.amount), 1);
@@ -57,7 +44,7 @@ export function ForecastPanel({
   };
   if (!hydrated) return null;
   return (
-    <section className="insight" aria-label={t("续费预测")}>
+    <section className="insight renewal-forecast" aria-label={t("续费预测")}>
       <div className="insight-head">
         <h2>
           <ChartColumn />
@@ -74,7 +61,6 @@ export function ForecastPanel({
                 choose(c);
                 setMonth("");
                 edit(false);
-                setMore(false);
               }}
             >
               {c}
@@ -102,7 +88,7 @@ export function ForecastPanel({
                   title={money(amount)}
                   onClick={() => setMonth(month === m ? "" : m)}
                 >
-                  <span className="truncate">{amount ? money(amount) : "–"}</span>
+                  <span className="truncate">{items.length ? money(amount) : "–"}</span>
                   <span className="bar-track">
                     <i
                       style={{ height: amount ? Math.max(4, (amount / peak) * 100) + "%" : "0%" }}
@@ -187,7 +173,7 @@ export function ForecastPanel({
             </>
           )}
           <p className="insight-caption">
-            {t("共 {0} 项订阅，{1} 项缺少日期", subscriptions.length, undated)}
+            {t("共 {0} 项订阅，{1} 项缺少扣费日期", subscriptions.length, undated)}
           </p>
           {compact && (
             <button
@@ -199,55 +185,53 @@ export function ForecastPanel({
           )}
         </div>
       </div>
-      {(!compact || history.some((m) => m.count)) && (
-        <div className="insight-list">
-          <h3>{t("支出趋势 · 已标记续费")}</h3>
-          <div className="grid grid-cols-3 gap-2 px-1 py-2">
-            {history.map((m) => (
-              <div key={m.month}>
-                <span className="insight-caption">{m.month}</span>
-                <strong className="block truncate" title={m.count ? money(m.amount) : undefined}>
-                  {m.count ? money(m.amount) : "—"}
-                </strong>
-              </div>
-            ))}
-          </div>
-          <p className="insight-caption">{t("按标记日期统计，横线表示没有可用金额记录。")}</p>
-        </div>
-      )}
+      <RenewalHistory key={currency} today={today} currency={currency} compact={compact} />
       {selected && (
         <div className="insight-list">
           <h3>
             {selected.month} · {money(selected.amount)}
           </h3>
           {!selected.items.length && <p>{t("本月没有已定价的续费项目。")}</p>}
-          {selected.items.map((x) => (
-            <button key={x.key} onClick={(e) => open(e, x)}>
-              <span>{x.date.slice(5)}</span>
-              <strong>{x.name}</strong>
-              {x.projected && <small>{t("按周期推算")}</small>}
-              <span>{money(x.billing!.amount)}</span>
-            </button>
-          ))}
+          <PagedItems
+            key={currency + selected.month}
+            items={selected.items}
+            size={12}
+            label={t("续费预测")}
+          >
+            {(page) =>
+              page.map((x) => (
+                <button key={x.key} onClick={(e) => open(e, x)}>
+                  <span>{x.date.slice(5)}</span>
+                  <strong>{x.name}</strong>
+                  {x.projected && <small>{t("按周期推算")}</small>}
+                  <span>{money(x.billing!.amount)}</span>
+                </button>
+              ))
+            }
+          </PagedItems>
         </div>
       )}
       {!compact && subscriptions.length > 0 && (
         <div className="insight-list">
           <h3>{t("订阅分析 · 按年化支出排序")}</h3>
-          {subscriptions.slice(0, more ? undefined : 3).map((x) => (
-            <button key={x.kind + x.id} onClick={(e) => open(e, x)}>
-              <strong>{x.name}</strong>
-              <span>{formatBilling(x.billing)}</span>
-              <span>{money(x.annual)}</span>
-              <small>{annual ? Math.round((x.annual / annual) * 100) : 0}%</small>
-            </button>
-          ))}
-          {subscriptions.length > 3 && (
-            <button onClick={() => setMore(!more)} aria-expanded={more}>
-              {more ? t("收起") : t("查看全部")}
-              <ChevronDown className="size-4" />
-            </button>
-          )}
+          <PagedItems
+            key={currency}
+            items={subscriptions}
+            label={t("订阅分析 · 按年化支出排序")}
+            size={15}
+            preview={{ count: 3, label: t("查看全部") }}
+          >
+            {(page) =>
+              page.map((x) => (
+                <button key={x.kind + x.id} onClick={(e) => open(e, x)}>
+                  <strong>{x.name}</strong>
+                  <span>{formatBilling(x.billing)}</span>
+                  <span>{money(x.annual)}</span>
+                  <small>{annual ? Math.round((x.annual / annual) * 100) : 0}%</small>
+                </button>
+              ))
+            }
+          </PagedItems>
         </div>
       )}
       <p className="insight-note">

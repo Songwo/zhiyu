@@ -12,7 +12,10 @@ test("安装设计预览：设置、权限、异常恢复和完成流程", async
   server.listen(0, "127.0.0.1");
   await once(server, "listening");
   t.after(() => server.close());
-  const browser = await chromium.launch({ headless: true });
+  const browser = await chromium.launch({
+    headless: true,
+    channel: process.env.ZHIYU_QA_CHANNEL || undefined,
+  });
   t.after(() => browser.close());
   const page = await browser.newPage({ viewport: { width: 1280, height: 960 } });
   const errors = [];

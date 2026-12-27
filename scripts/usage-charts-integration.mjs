@@ -200,7 +200,11 @@ try {
   assert.match(await tables.nth(1).innerText(), /模型 B/);
   checks.push("日趋势、来源与模型构成具备完整无障碍数据表");
 
-  await chooseOption(page, page.getByRole("combobox", { name: "来源筛选", exact: true }), "来源乙");
+  await chooseOption(
+    page,
+    page.getByRole("combobox", { name: "来源筛选", exact: true }),
+    "来源乙 · 已移除",
+  );
   assert.equal(await total.innerText(), "6,000 Token");
   assert.equal(await page.locator(".usage-record").count(), 1);
   await chooseOption(
@@ -212,7 +216,12 @@ try {
   assert.equal(await total.innerText(), "22,500 Token");
   await chooseOption(page, page.getByRole("combobox", { name: "时间范围", exact: true }), "今天");
   assert.equal(await total.innerText(), "8,750 Token");
-  assert.equal(await page.locator(".usage-record").count(), 1);
+  // 模型只筛选 Token。当天还应保留一笔流量和三个额度窗口。
+  const names = page.locator(".usage-record-name small");
+  assert.equal(await names.count(), 5);
+  assert.equal(await names.filter({ hasText: "模型 B · 组织 API" }).count(), 1);
+  assert.equal(await names.filter({ hasText: "流量快照" }).count(), 1);
+  assert.equal(await names.filter({ hasText: "订阅额度" }).count(), 3);
   await chooseOption(
     page,
     page.getByRole("combobox", { name: "模型筛选", exact: true }),
@@ -363,11 +372,14 @@ try {
     )?.[1];
     if (!localePath) throw new Error("Locale module import was not found");
     const { setLocale } = await import(localePath);
-    setLocale("en");
+    await setLocale("en");
     window.__renderCharts();
   });
   const englishCharts = page.getByRole("region", { name: "Usage charts", exact: true });
   await englishCharts.waitFor();
+  for (const name of ["Usage type", "Source filter", "Time range", "Model filter"]) {
+    await page.getByRole("combobox", { name, exact: true }).waitFor();
+  }
   assert.match(await englishCharts.innerText(), /Daily trend/);
   assert.match(await englishCharts.innerText(), /Input tokens/);
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));

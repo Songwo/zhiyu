@@ -1,8 +1,8 @@
 import { phoneExpiry } from "../../electron/services/phone-numbers.mjs";
 import { hasServerObservation, serverNeedsAttention } from "./server-observation.mjs";
-import type { AssetKind, Status, ViewId } from "./types.ts";
+import { operationalStatus } from "./ops-health.ts";
+import type { AssetKind, Snapshot, Status, ViewId } from "./types.ts";
 import { daysUntil } from "./utils.ts";
-import type { AppState } from "./store.ts";
 
 export const STATUS_LABEL: Record<Status, string> = {
   online: "正常",
@@ -48,52 +48,72 @@ export function barTone(n: number): "ok" | "warn" | "crit" {
   return "ok";
 }
 
-export function expiryStatus(iso: string): Status {
-  const d = daysUntil(iso);
+export function expiryStatus(iso: string, now = new Date()): Status {
+  const d = daysUntil(iso, now);
   if (d <= 7) return "offline";
   if (d <= 21) return "warning";
   return "online";
 }
 
-export function attentionOf(
-  s: AppState,
-  now = new Date(),
-): {
-  phones: number;
-  servers: number;
-  domains: number;
-  mail: number;
-  ai: number;
-  vault: number;
-  certs: number;
-  services: number;
-  total: number;
-} {
-  const phones = (s.phoneNumbers ?? []).filter((record) => {
-    const expiry = phoneExpiry(record.expiresAt, now);
-    return expiry.days !== null && expiry.days <= 30;
-  }).length;
-  const servers = s.servers.filter(serverNeedsAttention).length;
-  const domains = s.domains.filter((x) => x.status !== "online").length;
-  const mail = s.mailboxes.filter((x) => x.status !== "online").length;
-  const ai = s.aiAssets.filter((x) => x.status !== "online").length;
-  const vault = s.secrets.filter((x) => x.status !== "online").length;
-  const certs = s.certs.filter((x) => x.status !== "online").length;
-  const services = (s.services ?? []).filter((x) => x.status !== "online").length;
-  return {
-    phones,
-    servers,
-    domains,
-    mail,
-    ai,
-    vault,
-    certs,
-    services,
-    total: servers + domains + mail + ai + vault + certs + phones + services,
+// Zustand 更新时只替换有变动的数组。弱引用让退出工作区后旧数据可以释放。
+function countByList<T>(matches: (item: T, now: Date) => boolean) {
+  const cache = new WeakMap<T[], { count: number; day: number }>();
+  return (items: T[] | undefined, now: Date, day = 0) => {
+    if (!items?.length) return 0;
+    const saved = cache.get(items);
+    if (saved?.day === day) return saved.count;
+    let count = 0;
+    for (const item of items) if (matches(item, now)) count++;
+    cache.set(items, { count, day });
+    return count;
   };
 }
 
-export function healthScore(s: AppState): number {
+export function phoneAttentionDays(expiresAt: string, now: Date) {
+  const { days } = phoneExpiry(expiresAt, now);
+  return days !== null && days <= 30 ? days : null;
+}
+
+/** 只在不可变快照之间共用。只有号码的待处理条件与本地日期相关。 */
+export function createAttentionSelector() {
+  const countPhones = countByList<{ expiresAt: string }>(
+    (record, now) => phoneAttentionDays(record.expiresAt, now) !== null,
+  );
+  const countServers = countByList<Snapshot["servers"][number]>(serverNeedsAttention);
+  const countInfra = countByList<Snapshot["domains"][number] | Snapshot["certs"][number]>(
+    (item) => operationalStatus(item) !== "online",
+  );
+  const countOther = countByList<{ status: Status }>((item) => item.status !== "online");
+
+  return (s: Snapshot, now: Date) => {
+    const day = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+    const phones = countPhones(s.phoneNumbers, now, day);
+    const servers = countServers(s.servers, now);
+    const domains = countInfra(s.domains, now);
+    const mail = countOther(s.mailboxes, now);
+    const ai = countOther(s.aiAssets, now);
+    const vault = countOther(s.secrets, now);
+    const certs = countInfra(s.certs, now);
+    const services = countOther(s.services, now);
+    return {
+      phones,
+      servers,
+      domains,
+      mail,
+      ai,
+      vault,
+      certs,
+      services,
+      total: servers + domains + mail + ai + vault + certs + phones + services,
+    };
+  };
+}
+
+export function attentionOf(s: Snapshot, now = new Date()) {
+  return createAttentionSelector()(s, now);
+}
+
+export function healthScore(s: Snapshot): number {
   const a = attentionOf(s);
   const n =
     s.servers.filter(hasServerObservation).length +
@@ -105,9 +125,9 @@ export function healthScore(s: AppState): number {
     (s.services ?? []).length;
   if (n === 0) return 100;
   const crit =
-    s.servers.filter((x) => hasServerObservation(x) && x.status === "offline").length +
-    s.domains.filter((x) => x.status === "offline").length +
-    s.certs.filter((x) => x.status === "offline").length +
+    s.servers.filter((x) => operationalStatus(x) === "offline").length +
+    s.domains.filter((x) => operationalStatus(x) === "offline").length +
+    s.certs.filter((x) => operationalStatus(x) === "offline").length +
     (s.services ?? []).filter((x) => x.status === "offline").length;
   const warn = a.total - a.phones - crit;
   const healthyWeight = n - crit - warn * 0.45;
