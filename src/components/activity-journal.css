@@ -73,10 +73,10 @@
   height: var(--activity-height);
   min-height: 3px;
   border-radius: 3px 3px 1px 1px;
-  background: color-mix(in srgb, var(--color-link) 76%, var(--color-card));
+  background: var(--chart-primary);
 }
 .activity-day[aria-pressed="true"] .activity-day-fill {
-  background: var(--active-ink);
+  background: var(--chart-olive);
 }
 .activity-day-fill[data-empty="true"] {
   background: var(--color-line-strong);

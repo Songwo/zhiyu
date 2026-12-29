@@ -3,12 +3,19 @@ import { toast } from "sonner";
 import { t } from "./i18n";
 import { webApi } from "./web";
 import { createWebSnapshot } from "./web-snapshot";
+import { createDraftJournal, removeDraft, type Recovery } from "./web-drafts";
+
+export const drafts = createDraftJournal();
 
 let timer: ReturnType<typeof setTimeout> | undefined;
 let reload: (() => Promise<void>) | undefined;
 
 const snapshot = createWebSnapshot({
-  read: () => webApi("store"),
+  read: () =>
+    webApi("store", {
+      onHeaders: (headers) => drafts.initialize(headers.get("X-Zhiyu-Draft-Key")),
+    }),
+  journal: drafts.update,
   save: (data, revision) => webApi("store", { method: "PUT", body: { revision, data } }),
   onConflict: async () => {
     if (!reload) return;
@@ -19,6 +26,14 @@ const snapshot = createWebSnapshot({
 
 export const subscribeWebSave = snapshot.subscribe;
 export const webSaveProblem = snapshot.problem;
+export const currentRevision = snapshot.revision;
+
+export async function restoreDraft({ id, data, revision }: Recovery) {
+  if (revision !== snapshot.revision() || snapshot.busy())
+    throw new Error("Draft revision changed");
+  await webApi("store", { method: "PUT", body: { revision, data, draftScope: id.split(":")[0] } });
+  await removeDraft(id);
+}
 
 /** Explicit saves must wait for the server and let the form handle any rollback. */
 export async function flushWebStore() {

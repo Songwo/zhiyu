@@ -97,9 +97,10 @@
   gap: 14px;
   min-width: 0;
   font-variant-numeric: tabular-nums;
-  padding: 12px;
-  border-radius: 11px;
-  background: color-mix(in srgb, var(--color-surface) 78%, var(--color-card));
+  padding-block: 10px;
+  border-block: 1px solid var(--color-line);
+  border-radius: 0;
+  background: var(--color-card);
 }
 .server-metrics .laser-bar {
   background: color-mix(in srgb, var(--color-line-strong) 64%, var(--color-card));
@@ -133,7 +134,11 @@
   flex-wrap: wrap;
   margin-top: auto;
   border-top: 1px solid var(--color-line);
-  padding-top: 7px;
+  margin-inline: -18px;
+  padding: 8px 18px;
+  margin-bottom: -10px;
+  border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+  background: color-mix(in srgb, var(--color-canvas) 45%, var(--color-card));
 }
 .server-card .collect-switch {
   height: 32px;

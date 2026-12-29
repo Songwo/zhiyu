@@ -197,7 +197,7 @@ try {
                 Boolean(
                   priority.compareDocumentPosition(
                     document.querySelector(".overview-summary-line"),
-                  ) & Node.DOCUMENT_POSITION_FOLLOWING,
+                  ) & Node.DOCUMENT_POSITION_PRECEDING,
                 ),
               ),
           );

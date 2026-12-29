@@ -558,7 +558,7 @@ try {
   {
     const p = await fixture(390, 844, { theme: "system", accent: "unknown" });
     const root = p.locator("html");
-    assert.equal(await root.getAttribute("data-accent"), "pine");
+    assert.equal(await root.getAttribute("data-accent"), "stone");
     await p.keyboard.press("Control+k");
     await p.locator("[cmdk-input]").fill("配色");
     await p.getByRole("option", { name: /外观/ }).first().waitFor();
@@ -566,13 +566,14 @@ try {
     const choices = p.locator(".accent-choices");
     const selected = choices.locator('[aria-pressed="true"]');
     await selected.waitFor();
-    assert.equal(await selected.innerText(), "松绿");
+    assert.equal(await selected.innerText(), "暖灰");
     for (const mode of ["light", "dark"]) {
       await p.emulateMedia({ colorScheme: mode });
       await p.waitForFunction((t) => document.documentElement.dataset.theme === t, mode);
       const accents = new Set();
       const statuses = new Set();
       for (const [id, name] of [
+        ["stone", "暖灰"],
         ["pine", "松绿"],
         ["graphite", "石墨"],
         ["clay", "陶土"],
@@ -592,7 +593,7 @@ try {
         assert.ok(await choices.evaluate((el) => el.scrollWidth <= el.clientWidth + 1));
         assert.deepEqual(await p.evaluate(textContrastIssues), [], mode + " / " + id);
       }
-      assert.equal(accents.size, 3);
+      assert.equal(accents.size, 4);
       assert.equal(statuses.size, 1);
     }
     await p.reload();

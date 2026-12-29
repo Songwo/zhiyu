@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { validHiddenPanels } from "../electron/services/dashboard.mjs";
+import { validHiddenPanels, validPanelOrder } from "../electron/services/dashboard.mjs";
 import { writeAtomic } from "./atomic-write.mjs";
 
 export const initialLayout = () => ({ hidden: [], revision: 0 });
@@ -8,7 +8,8 @@ export const initialLayout = () => ({ hidden: [], revision: 0 });
 export function validLayout(value) {
   return (
     Boolean(value) &&
-    Object.keys(value).length === 2 &&
+    Object.keys(value).every((key) => ["hidden", "revision", "order"].includes(key)) &&
+    (!Object.hasOwn(value, "order") || validPanelOrder(value.order)) &&
     validHiddenPanels(value.hidden) &&
     Number.isSafeInteger(value.revision) &&
     value.revision >= 0 &&
@@ -32,10 +33,13 @@ export function fileDashboardStore(dir) {
   return {
     get,
     // Keep preferences off the workspace queue, so a slow save cannot delay asset writes.
-    put({ hidden, revision }) {
+    put({ hidden, revision, order }) {
       const save = writes.then(async () => {
-        if ((await get()).revision !== revision) return null;
-        const next = { hidden, revision: revision + 1 };
+        const current = await get();
+        if (current.revision !== revision) return null;
+        // A legacy client may toggle visibility without sending the order.
+        const next = { ...current, hidden, revision: revision + 1 };
+        if (order) next.order = order;
         await writeAtomic(file, JSON.stringify(next));
         return next;
       });

@@ -19,6 +19,32 @@ test("dashboard accepts only unique known panel names and a non-negative revisio
   assert.equal(validLayout({ hidden: [], revision: 0, extra: "unwanted" }), false);
 });
 
+const order = ["activity", "forecast", "operations", "upcoming", "host"];
+
+test("a custom dashboard order includes each panel exactly once", () => {
+  const old = { hidden: ["host"], revision: 4 };
+  assert.ok(validLayout({ ...old, order }));
+  for (const invalid of [
+    null,
+    false,
+    [],
+    order.slice(1),
+    [...order, "extra"],
+    [...order.slice(1), "host"],
+    [...order.slice(1), "invalid"],
+  ]) {
+    assert.equal(validLayout({ ...old, order: invalid }), false);
+  }
+});
+
+async function exerciseOrder(store) {
+  const layout = { hidden: ["forecast"], revision: 2, order };
+  assert.deepEqual(await store.put(layout), { ...layout, revision: 3 });
+  assert.equal(await store.put(layout), null);
+  await store.put({ hidden: [], revision: 3 });
+  assert.deepEqual(await store.get(), { hidden: [], order, revision: 4 });
+}
+
 async function exercise(store) {
   const first = { hidden: ["activity"], revision: 0 };
   assert.deepEqual(await store.get(), { hidden: [], revision: 0 });
@@ -38,6 +64,8 @@ test("file dashboard layout survives reopening and rejects stale writes", async 
   try {
     await exercise(fileDashboardStore(dir));
     assert.deepEqual(await fileDashboardStore(dir).get(), { hidden: ["forecast"], revision: 2 });
+    await exerciseOrder(fileDashboardStore(dir));
+    assert.deepEqual((await fileDashboardStore(dir).get()).order, order);
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
@@ -73,6 +101,8 @@ test("Drizzle uses the real SQL migration and isolates workspaces", async () => 
     assert.equal(writes.filter(Boolean).length, 1);
     assert.equal((await a.get()).revision, 3);
     assert.equal((await b.get()).revision, 2);
+    await exerciseOrder(b);
+    assert.equal((await a.get()).order, undefined);
   } finally {
     await pg.close();
   }

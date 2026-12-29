@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { mkdtemp, mkdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { chromium } from "playwright";
+import { chromium, webkit } from "playwright";
 import { createWebServer } from "../selfhost/server.mjs";
 import { createNextRenderer } from "../selfhost/next-renderer.mjs";
 import { EMPTY_SNAPSHOT, SEED_SERVERS, SEED_DOMAINS, SEED_CERTS } from "../src/lib/seed.ts";
@@ -25,7 +25,10 @@ let browser;
 const errors = [];
 try {
   assert.equal((await fetch(base + "/domains", { redirect: "manual" })).status, 302);
-  browser = await chromium.launch({ channel: process.env.ZHIYU_QA_CHANNEL || undefined });
+  browser =
+    process.env.ZHIYU_QA_ENGINE === "webkit"
+      ? await webkit.launch()
+      : await chromium.launch({ channel: process.env.ZHIYU_QA_CHANNEL || undefined });
   const context = await browser.newContext({
     locale: "zh-CN",
     reducedMotion: "reduce",
@@ -96,6 +99,21 @@ try {
   page.on("response", (r) => {
     if (r.status() >= 400) errors.push([r.url(), r.status()]);
   });
+  // The domains shell mounts before the profile and integration reads finish. A full
+  // navigation at that point cancels the requests in WebKit. Check both responses first.
+  async function loadDomains(navigate) {
+    await Promise.all([
+      ...["profile:get", "integrations:list"].map(async (channel) => {
+        const response = await page.waitForResponse(
+          (r) =>
+            r.url() === base + "/api/web/rpc" && r.request().postDataJSON()?.channel === channel,
+        );
+        assert.equal(response.status(), 200);
+        assert.equal(await response.finished(), null);
+      }),
+      navigate(),
+    ]);
+  }
   const visit = async (path) => {
     const response = await page.goto(path, { waitUntil: "domcontentloaded" });
     assert.match(response.headers()["content-security-policy"], /script-src 'self' 'nonce-/);
@@ -108,7 +126,7 @@ try {
     await page.waitForURL(base + "/login#domains");
     await page.locator("#username").fill("qa");
     await page.locator("#password").fill(password);
-    await page.locator("#submit").click();
+    await loadDomains(() => page.locator("#submit").click());
     await page.waitForURL(base + "/domains");
     await page.locator('[data-workspace-view="domains"]').waitFor();
     await visit("/");
@@ -122,7 +140,7 @@ try {
     await page.locator('[data-workspace-view="overview"]').waitFor();
     await page.goForward();
     await page.locator('[data-workspace-view="domains"]').waitFor();
-    await visit("/domains");
+    await loadDomains(() => visit("/domains"));
     await visit("/");
     const ops = page.getByRole("region", { name: "运维中心" });
     await ops.getByRole("button", { name: /^需处理/ }).click();
@@ -147,18 +165,29 @@ try {
     const customize = page.getByRole("button", { name: "自定义总览" });
     const forecast = page.getByRole("region", { name: "续费预测" });
     await customize.click();
+    const order = () =>
+      page
+        .locator("[data-overview-panel]")
+        .evaluateAll((panels) => panels.map((el) => el.dataset.overviewPanel));
+    const originalOrder = await order();
+    const grip = page.getByRole("button", { name: "调整「每日活动」的位置" });
+    await grip.press("Home");
+    await page.getByRole("button", { name: "下移「每日活动」" }).click();
     await page.getByRole("checkbox", { name: "续费预测" }).uncheck();
     await page.getByRole("button", { name: "保存", exact: true }).click();
     await forecast.waitFor({ state: "detached" });
     await visit("/");
     await customize.click();
+
     const toggle = page.getByRole("checkbox", { name: "续费预测" });
     await toggle.waitFor();
     await page.waitForFunction(() => !document.querySelector(".dashboard-options input")?.disabled);
+    assert.deepEqual((await order()).slice(0, 3), ["attention", "operations", "activity"]);
     assert.equal(await toggle.isChecked(), false);
     await page.getByRole("button", { name: "恢复默认" }).click();
     await page.getByRole("button", { name: "保存", exact: true }).click();
     await forecast.waitFor();
+    assert.deepEqual(await order(), originalOrder);
     await page.setViewportSize({ width: 390, height: 844 });
     await page.waitForTimeout(300);
     await page.screenshot({ path: "screenshots/next-mobile.png" });

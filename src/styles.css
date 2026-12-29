@@ -589,6 +589,11 @@
 
 /* 强调色与明暗模式独立。设置中的色样和缩略图也从这里取值。 */
 :root,
+[data-swatch="stone"] {
+  --accent-day: #1c1917;
+  --accent-night: #fafaf9;
+}
+:root[data-accent="pine"],
 [data-swatch="pine"] {
   --accent-day: #245c40;
   --accent-night: #a4dcb9;
@@ -613,23 +618,28 @@
     "JetBrains Mono", ui-monospace, "Cascadia Code", "SF Mono", Menlo, Consolas,
     "Microsoft YaHei UI", monospace;
 
-  /* 暖灰控制窗口层次，松绿用于可交互内容。状态色只标记资产状态。 */
+  /* 哪吒面板的 Stone 灰阶。操作与图表各自使用独立色系。 */
   /* 遮罩始终压暗背景，不跟随文字在夜间反相。 */
   --color-scrim: rgb(31 33 25 / 30%);
-  --color-chrome: #f2f2ee;
-  --color-canvas: #f8f8f5;
-  --color-sidebar: #f2f2ee;
+  --color-chrome: #fafafa;
+  --color-canvas: #fafafa;
+  --color-sidebar: #fafafa;
   --color-card: #ffffff;
-  --color-ink: #22231f;
-  --color-muted: #61635b;
-  --color-subtle: #696c62;
-  --color-line: #e8e8e2;
-  --color-line-strong: #dadbd3;
-  --color-selected: #e9eae4;
+  --color-ink: #0c0a09;
+  --color-muted: #635d59;
+  --color-subtle: #6b645f;
+  --color-line: #e7e5e4;
+  --color-line-strong: #d6d3d1;
+  --color-selected: #f5f5f4;
   --color-banner: #fcf6e9;
-  --color-ok: #328362;
-  --color-warn: #ca821e;
-  --color-crit: #cf5145;
+  --color-dot-info: #2b7fff;
+  --color-dot-online: #00c950;
+  --color-dot-warning: #ff8904;
+  --color-dot-offline: #fb2c36;
+  --color-dot-cost: #af57db;
+  --color-ok: #148345;
+  --color-warn: #b15e0e;
+  --color-crit: #c53034;
   --color-link: var(--accent-day);
   --color-glass: rgba(20, 20, 18, 0.72);
   --color-glass-border: rgba(255, 255, 255, 0.14);
@@ -638,7 +648,7 @@
   --radius-xs: 6px;
   --radius-sm: 10px;
   --radius-md: 12px;
-  --radius-lg: 14px;
+  --radius-lg: 16px;
   --radius-xl: 16px;
   --radius-2xl: 24px;
 
@@ -676,31 +686,28 @@
    resolves the choice to a concrete light/dark before stamping the attribute,
    so "跟随系统" needs no separate media query here.
 
-   The dark surfaces are lifted, not just inverted — canvas is the darkest, and
-   cards sit *above* it, which is the same elevation story as the light theme
-   rather than a photographic negative of it. Shadows stop doing the work at
-   this luminance, so the tokens lean on a hairline ring instead. */
+   Warm black cards sit on a slightly lighter canvas, defined by a hairline. */
 :root[data-theme="dark"] {
   --color-scrim: rgb(0 0 0 / 56%);
-  --color-chrome: #1b1c19;
-  --color-canvas: #151613;
-  --color-sidebar: #1b1c19;
-  --color-card: #21221f;
-  --color-ink: #f1f2ec;
-  --color-muted: #b4b7ad;
-  --color-subtle: #a2a69a;
-  --color-line: #343630;
-  --color-line-strong: #444740;
-  --color-selected: #33352f;
+  --color-chrome: #171411;
+  --color-canvas: #171411;
+  --color-sidebar: #171411;
+  --color-card: #0c0a09;
+  --color-ink: #fafaf9;
+  --color-muted: #c5bfba;
+  --color-subtle: #a8a29e;
+  --color-line: #292524;
+  --color-line-strong: #44403b;
+  --color-selected: #292524;
   --color-banner: #23211a;
-  --color-ok: #6bc59a;
-  --color-warn: #f0b761;
-  --color-crit: #fa8879;
+  --color-ok: #4ade80;
+  --color-warn: #ffb454;
+  --color-crit: #ff858b;
   --color-glass: rgba(10, 10, 9, 0.8);
   --color-glass-border: rgba(255, 255, 255, 0.1);
 
-  --shadow-card: 0 0 0 1px rgba(255, 255, 255, 0.06), 0 1px 2px rgba(0, 0, 0, 0.4);
-  --shadow-card-hover: 0 0 0 1px rgba(255, 255, 255, 0.1), 0 10px 28px -10px rgba(0, 0, 0, 0.7);
+  --shadow-card: 0 0 0 1px var(--color-line);
+  --shadow-card-hover: 0 0 0 1px var(--color-line-strong);
   --shadow-float: 0 0 0 1px rgba(255, 255, 255, 0.08), 0 28px 70px -18px rgba(0, 0, 0, 0.8);
   --shadow-raised: 0 0 0 1px rgba(255, 255, 255, 0.08), 0 1px 2px rgba(0, 0, 0, 0.5);
 }
@@ -709,10 +716,10 @@
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme]) {
     color-scheme: dark;
-    --color-chrome: #1b1c19;
-    --color-canvas: #151613;
-    --color-ink: #f1f2ec;
-    --color-muted: #b4b7ad;
+    --color-chrome: #171411;
+    --color-canvas: #171411;
+    --color-ink: #fafaf9;
+    --color-muted: #c5bfba;
   }
 }
 
@@ -864,17 +871,17 @@
     animation: none;
   }
   .status-dot-ok {
-    background: var(--color-ok);
+    background: var(--color-dot-online);
   }
   .status-dot-warn {
-    background: var(--color-warn);
+    background: var(--color-dot-warning);
     animation: none;
   }
   .status-dot-warn::after {
     animation-duration: 1.35s;
   }
   .status-dot-crit {
-    background: var(--color-crit);
+    background: var(--color-dot-offline);
     animation: none;
   }
   .status-dot-crit::after {
@@ -1634,10 +1641,17 @@
   place-items: center;
   background: var(--color-canvas);
 }
+.metric-periods {
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  background: var(--color-surface);
+  border-radius: var(--radius-pill);
+}
 .range-option {
-  min-width: 38px;
-  min-height: 32px;
-  border-radius: 6px;
+  min-width: 44px;
+  min-height: 30px;
+  border-radius: var(--radius-pill);
   color: var(--color-muted);
   font-size: 12px;
   transition:
@@ -1645,8 +1659,30 @@
     color 150ms;
 }
 .range-option[aria-pressed="true"] {
-  background: var(--color-ink);
-  color: var(--color-card);
+  background: var(--segment-selected);
+  color: var(--color-ink);
+  box-shadow: var(--shadow-raised);
+}
+.metric-legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.metric-legend::before {
+  content: "";
+  width: 14px;
+  height: 3px;
+  border-radius: var(--radius-pill);
+  background: var(--chart-primary);
+}
+.metric-legend:nth-child(2)::before {
+  background: var(--chart-olive);
+}
+.metric-legend:nth-child(3)::before {
+  background: var(--chart-secondary);
+}
+:lang(en):is(.sidebar-brand-name, .web-brand-name) > span {
+  display: none;
 }
 .file-list {
   max-height: 300px;
@@ -2085,21 +2121,22 @@ p {
 
 :root {
   /* ========== 界面表面阶梯 (Surface Hierarchy) ========== */
-  --action-fill: #262823;
-  --action-hover: #3b4037;
-  --action-text: #ffffff;
-  --active-bg: color-mix(in srgb, var(--color-link) 12%, var(--color-card));
+  --action-fill: #1c1917;
+  --action-hover: #33302e;
+  --action-text: #fafaf9;
+  --segment-selected: var(--color-card);
+  --active-bg: color-mix(in srgb, var(--color-link) 7%, var(--color-card));
   --active-ink: var(--color-link);
-  --attention-tone: #cc832d;
+  --attention-tone: #f18b20;
   /* 业务图表以固定顺序区分数据，独立于警告、错误与操作按钮。 */
-  --chart-primary: #3f7859;
-  --chart-secondary: #b26b32;
-  --chart-olive: #83813a;
-  --chart-rose: #a75963;
-  --chart-plum: #87607d;
-  --chart-stone: #72756c;
-  --color-surface: #f4f5f1;
-  --color-surface-subtle: #eaece5;
+  --chart-primary: #2662d9;
+  --chart-secondary: #e88c30;
+  --chart-olive: #2eb88a;
+  --chart-rose: #e23670;
+  --chart-plum: #af57db;
+  --chart-stone: #40bfbf;
+  --color-surface: #f5f5f4;
+  --color-surface-subtle: #e7e5e4;
   --color-surface-card: var(--color-card);
   --color-code-bg: var(--color-surface);
   --color-terminal-bg: #0d0d0d;
@@ -2140,21 +2177,22 @@ p {
 
 :root[data-theme="dark"] {
   --color-link: var(--accent-night);
-  --action-fill: #f0f1e9;
+  --action-fill: #fafaf9;
   --action-hover: #ffffff;
-  --action-text: #20221d;
+  --action-text: #1c1917;
+  --segment-selected: #44403b;
   --active-bg: color-mix(in srgb, var(--color-link) 15%, var(--color-card));
-  --attention-tone: #e6a656;
-  --chart-primary: #86c29e;
-  --chart-secondary: #eab077;
-  --chart-olive: #c1c47b;
-  --chart-rose: #ed989f;
-  --chart-plum: #cea8c9;
-  --chart-stone: #a9afa2;
-  --color-surface: #2b2d27;
-  --color-surface-subtle: #373a33;
+  --attention-tone: #ff9d3e;
+  --chart-primary: #6794f4;
+  --chart-secondary: #f29e4a;
+  --chart-olive: #2ecb9a;
+  --chart-rose: #f7719c;
+  --chart-plum: #c789f4;
+  --chart-stone: #58c4c4;
+  --color-surface: #292524;
+  --color-surface-subtle: #383431;
   --color-surface-card: var(--color-card);
-  --color-code-bg: #191a17;
+  --color-code-bg: #1c1917;
   --color-terminal-bg: #090b0d;
   --color-terminal-text: #e6ebef;
 
@@ -2450,16 +2488,16 @@ p {
   position: relative;
   height: 100%;
   border-radius: 9999px;
-  background: var(--color-ok);
+  background: var(--color-dot-online);
   transition: width 400ms cubic-bezier(0.16, 1, 0.3, 1);
   overflow: hidden;
 }
 
 .laser-bar-fill.warning {
-  background: var(--color-warn);
+  background: var(--color-dot-warning);
 }
 .laser-bar-fill.critical {
-  background: var(--color-crit);
+  background: var(--color-dot-offline);
 }
 
 /* --------------------------------------------------- 高价值数字资产卡片 */
@@ -3926,9 +3964,9 @@ p {
 .workspace-search {
   height: 34px;
   gap: 8px;
-  padding: 0 6px 0 10px;
+  padding: 0 10px 0 12px;
   border: 0;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-pill);
   background: var(--color-card);
   box-shadow: var(--shadow-raised);
   color: var(--color-subtle);
@@ -4501,8 +4539,8 @@ p {
   align-items: center;
   gap: 2px;
   padding: 3px;
-  border-radius: 11px;
-  background: var(--color-surface-subtle);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface);
 }
 .segmented-item {
   display: inline-flex;
@@ -4510,7 +4548,7 @@ p {
   align-items: center;
   gap: 6px;
   padding: 0 12px;
-  border-radius: 8px;
+  border-radius: var(--radius-pill);
   color: var(--color-muted);
   font-size: 13px;
   font-weight: 500;
@@ -4523,7 +4561,7 @@ p {
   color: var(--color-ink);
 }
 .segmented-item[aria-pressed="true"] {
-  background: var(--color-card);
+  background: var(--segment-selected);
   color: var(--color-ink);
   box-shadow: var(--shadow-raised);
 }
@@ -5446,7 +5484,6 @@ p {
 
 /* 卡片网格：放慢的错落入场。 */
 
-
 /* 资产卡片：去掉硬边框，改为柔和外环；悬停浮起并加深阴影。 */
 .asset-card-valuable {
   border-color: transparent;
@@ -5523,10 +5560,18 @@ p {
   font-weight: 650;
   line-height: 1.2;
 }
-.due-pill.text-warn {color:#875609;}
-.due-pill.text-crit {color:#b32839;}
-:root[data-theme="dark"] .due-pill.text-warn {color:#ffcf79;}
-:root[data-theme="dark"] .due-pill.text-crit {color:#ff9ca6;}
+.due-pill.text-warn {
+  color: #875609;
+}
+.due-pill.text-crit {
+  color: #b32839;
+}
+:root[data-theme="dark"] .due-pill.text-warn {
+  color: #ffcf79;
+}
+:root[data-theme="dark"] .due-pill.text-crit {
+  color: #ff9ca6;
+}
 .due-pill {
   flex-shrink: 0;
   padding: 3px 10px;
@@ -5702,7 +5747,6 @@ p {
 .workspace-view:not([hidden]) {
   display: contents;
 }
-
 
 .asset-detail {
   display: grid;
@@ -7342,7 +7386,8 @@ p {
   }
 }
 @media (pointer: coarse) {
-  .agenda-filter button, .reminder-actions button {
+  .agenda-filter button,
+  .reminder-actions button {
     min-height: 44px;
     min-width: 44px;
   }

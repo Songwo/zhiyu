@@ -33,6 +33,18 @@ export const EN: Record<string, string> = {
   底部导航: "Bottom navigation",
   界面主题: "Interface theme",
   界面配色: "Accent color",
+  暖灰: "Stone",
+  发现未同步的资产修改: "Unsynced asset changes",
+  "草稿已加密保存在本机，仅当前登录会话可恢复。恢复会将这份资产快照保存到服务器。":
+    "This draft is encrypted on this device and is only available during this session. Restoring it saves the asset snapshot to the server.",
+  "未能处理草稿，请重试。": "Could not process the draft. Try again.",
+  "服务器资料已更新，为避免覆盖，无法恢复旧快照。":
+    "Server data has changed. You cannot overwrite it with this older snapshot.",
+  恢复并保存: "Restore and save",
+  删除本机草稿: "Delete local draft",
+  "保留草稿，打开服务器资料": "Keep drafts and open server data",
+  "修改已加密暂存到本机，联网后将重试。请勿退出登录。":
+    "Changes are encrypted on this device. Stay signed in to retry when online.",
   松绿: "Pine",
   石墨: "Graphite",
   陶土: "Clay",
@@ -44,7 +56,8 @@ export const EN: Record<string, string> = {
   "已交换第 {0} 和第 {1} 个入口": "Swapped shortcuts {0} and {1}",
   已选中: "Selected",
   "交换位置 {0}": "Swap with {0}",
-  "已套用侧栏顺序，之后可以单独调整。": "Copied the sidebar order. You can now change these shortcuts independently.",
+  "已套用侧栏顺序，之后可以单独调整。":
+    "Copied the sidebar order. You can now change these shortcuts independently.",
   套用侧栏顺序: "Copy sidebar order",
   底部导航已恢复默认: "Restored the default shortcuts",
   返回资产列表: "Back to assets",
@@ -2341,7 +2354,8 @@ export const EN: Record<string, string> = {
   "已标记续费：下次到期 {0}": "Marked as renewed: next due {0}",
   "撤销了「{0}」的续费标记": 'Undid the renewal of "{0}"',
   快速开始: "Quick start",
-  "按住 Ctrl 看编号，按数字打开常用入口": "Hold Ctrl to see numbers, then press one to open a favorite",
+  "按住 Ctrl 看编号，按数字打开常用入口":
+    "Hold Ctrl to see numbers, then press one to open a favorite",
   "按住 ⌘ 看编号，按数字打开常用入口": "Hold ⌘ to see numbers, then press one to open a favorite",
   "已完成 {0} / {1} 步": "{0} of {1} steps complete",
   不再显示: "Hide",
@@ -2350,7 +2364,8 @@ export const EN: Record<string, string> = {
   "完成这几步，续费、关联和资料都会替你记着。已完成 {0} / {1}":
     "Finish these steps and Zhiyu keeps track of renewals, links and notes for you. {0} / {1} done",
   添加第一项资产: "Add your first asset",
-  "选一种类型开始记录，填好到期日后就能在续费日历里看到它。": "Choose an asset type and add a due date to see it on your renewal calendar.",
+  "选一种类型开始记录，填好到期日后就能在续费日历里看到它。":
+    "Choose an asset type and add a due date to see it on your renewal calendar.",
   更多类型: "More types",
   "从 JSON 快照导入": "Import a JSON snapshot",
   "在总览显示未完成的新手步骤。": "Show unfinished setup steps on your overview.",

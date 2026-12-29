@@ -1,6 +1,14 @@
 import { hostBridge } from "@/lib/web-bridge";
 import { useEffect, useState } from "react";
-import { Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import {
+  CartesianGrid,
+  Line,
+  LineChart,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
 import { t, intlLocale } from "@/lib/i18n";
 import type { ProbeSample } from "@/lib/integrations";
 import { Button } from "../ui/button";
@@ -46,7 +54,7 @@ export default function ProbeHistory({
     <section className="space-y-3" aria-label={t("探针指标历史")}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h4 className="font-medium text-meta">{t("探针指标历史")}</h4>
-        <div role="group" aria-label={t("时间范围")} className="flex gap-1">
+        <div role="group" aria-label={t("时间范围")} className="metric-periods">
           {(["1h", "24h", "7d"] as const).map((value) => (
             <button
               key={value}
@@ -77,14 +85,17 @@ export default function ProbeHistory({
           <ResponsiveContainer width="100%" height="100%">
             <LineChart
               data={historySeries(samples)}
-              margin={{ top: 8, right: 8, bottom: 4, left: -18 }}
+              margin={{ top: 8, right: 2, bottom: 4, left: 8 }}
             >
+              <CartesianGrid vertical={false} stroke="var(--color-line)" strokeDasharray="3 5" />
               <XAxis
+                tickLine={false}
+                axisLine={false}
                 dataKey="time"
                 type="number"
                 domain={["dataMin", "dataMax"]}
                 minTickGap={45}
-                tick={{ fontSize: 11 }}
+                tick={{ fontSize: 11, fill: "var(--color-muted)" }}
                 tickFormatter={(value) =>
                   new Date(value).toLocaleString(
                     intlLocale(),
@@ -95,13 +106,19 @@ export default function ProbeHistory({
                 }
               />
               <YAxis
+                orientation="right"
+                axisLine={false}
+                tickLine={false}
+                width={46}
                 domain={[0, 100]}
-                tick={{ fontSize: 11 }}
+                tick={{ fontSize: 11, fill: "var(--color-muted)" }}
                 tickFormatter={(value) => `${value}%`}
               />
               <Tooltip
                 labelFormatter={(value) => new Date(Number(value)).toLocaleString(intlLocale())}
                 contentStyle={{
+                  borderRadius: "var(--radius-md)",
+                  boxShadow: "var(--shadow-raised)",
                   background: "var(--color-card)",
                   color: "var(--color-ink)",
                   borderColor: "var(--color-line)",
@@ -110,8 +127,8 @@ export default function ProbeHistory({
               <Line
                 name="CPU %"
                 dataKey="cpu"
-                stroke="var(--color-ink)"
-                strokeWidth={2}
+                stroke="var(--chart-primary)"
+                strokeWidth={1.65}
                 dot={samples.length === 1}
                 isAnimationActive={false}
                 connectNulls={false}
@@ -119,8 +136,8 @@ export default function ProbeHistory({
               <Line
                 name={t("内存")}
                 dataKey="memory"
-                stroke="var(--color-ok)"
-                strokeWidth={2}
+                stroke="var(--chart-olive)"
+                strokeWidth={1.65}
                 dot={samples.length === 1}
                 isAnimationActive={false}
                 connectNulls={false}
@@ -128,8 +145,8 @@ export default function ProbeHistory({
               <Line
                 name={t("磁盘")}
                 dataKey="disk"
-                stroke="var(--color-warn)"
-                strokeWidth={2}
+                stroke="var(--chart-secondary)"
+                strokeWidth={1.65}
                 dot={samples.length === 1}
                 isAnimationActive={false}
                 connectNulls={false}

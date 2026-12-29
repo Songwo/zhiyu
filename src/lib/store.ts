@@ -731,9 +731,12 @@ export const useAppStore = create<AppState>()(
       // Records written before tags existed have no `tags` array, and every
       // reader treats it as required. Normalise once, on the way in.
       merge: (persisted, current) => {
-        const saved = normalizeSnapshotImages((persisted ?? {}) as Partial<AppState>, {
-          strict: false,
-        });
+        const saved = normalizeSnapshotImages(
+          (persisted ?? initialSnapshot()) as Partial<AppState>,
+          {
+            strict: false,
+          },
+        );
         const merged: AppState = {
           ...current,
           ...saved,

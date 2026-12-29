@@ -39,6 +39,8 @@ try {
   await instance.evaluate(({ BrowserWindow }) => {
     const win = BrowserWindow.getAllWindows()[0];
     win.webContents.setBackgroundThrottling(false);
+    // Xvfb needs a mapped window to deliver animation frames for pointer input.
+    if (process.env.ZHIYU_QA_VIRTUAL_DISPLAY === "1") win.showInactive();
     win.setSize(1440, 950);
   });
   await completeOnboarding(page);
@@ -83,6 +85,12 @@ try {
   const save = page.getByRole("button", { name: "保存", exact: true });
   await configure.click();
   assert.equal(await page.getByRole("checkbox", { name: "主机监控" }).count(), 0);
+  const handle = page.getByRole("button", { name: "调整「每日活动」的位置" });
+  await handle.dragTo(page.getByRole("button", { name: "调整「运维中心」的位置" }), { steps: 12 });
+  assert.equal(
+    await page.locator("[data-panel-id]").first().getAttribute("data-panel-id"),
+    "activity",
+  );
   await page.getByRole("checkbox", { name: "运维中心" }).uncheck();
   await save.click();
   await ops.waitFor({ state: "detached" });
@@ -91,6 +99,10 @@ try {
   await configure.click();
   await page.getByRole("checkbox", { name: "运维中心" }).waitFor();
   assert.equal(await ops.count(), 0);
+  assert.equal(
+    await page.locator("[data-overview-panel]").nth(1).getAttribute("data-overview-panel"),
+    "activity",
+  );
   await page.getByRole("button", { name: "恢复默认" }).click();
   await save.click();
   await ops.waitFor();

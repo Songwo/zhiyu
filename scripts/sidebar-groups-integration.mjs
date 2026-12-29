@@ -41,6 +41,8 @@ try {
   await instance.evaluate(({ BrowserWindow }) => {
     const win = BrowserWindow.getAllWindows()[0];
     win.webContents.setBackgroundThrottling(false);
+    // Xvfb needs a mapped window to deliver animation frames for pointer input.
+    if (process.env.ZHIYU_QA_VIRTUAL_DISPLAY === "1") win.showInactive();
     win.setSize(1440, 960);
   });
   const errors = [];
@@ -73,9 +75,10 @@ try {
   const renewals = main.getByRole("region", { name: "近期续费" });
   const summary = main.getByRole("region", { name: "资产摘要" });
   const activity = main.getByRole("region", { name: "每日活动" });
-  assert.ok((await priority.boundingBox()).y < (await summary.boundingBox()).y);
-  assert.ok((await renewals.boundingBox()).y < (await summary.boundingBox()).y);
-  assert.ok((await summary.boundingBox()).y < (await activity.boundingBox()).y);
+  // The four summary indicators lead into the fixed attention row, then the ordered panels.
+  assert.ok((await summary.boundingBox()).y < (await priority.boundingBox()).y);
+  assert.ok((await priority.boundingBox()).y < (await renewals.boundingBox()).y);
+  assert.ok((await renewals.boundingBox()).y < (await activity.boundingBox()).y);
   await page.mouse.move(1120, 90);
   await page.screenshot({ path: "screenshots/ui-layout-v1-overview.png" });
 

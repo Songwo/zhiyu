@@ -46,14 +46,22 @@
   color: var(--color-muted);
   font-size: 13px;
 }
-:root .overview-data-grid {
+:root .overview-data-grid,
+:root .overview-panel-row {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  align-items: start;
+  grid-template-columns: minmax(0, 1fr);
   gap: 18px;
 }
-:root .overview-data-grid > :only-child {
-  grid-column: 1 / -1;
+:root .overview-panel-row:has(> :nth-child(2)) {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.overview-slot {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+.overview-panel-row:has(> .overview-slot:only-child:empty) {
+  display: none;
 }
 .agenda-costs {
   display: flex;
@@ -76,7 +84,7 @@
 }
 .dashboard-options {
   z-index: calc(var(--z-overlay, 100) + 20);
-  width: min(292px, calc(100vw - 24px));
+  width: min(356px, calc(100vw - 24px));
   max-height: var(--radix-popover-content-available-height);
   overflow-y: auto;
   border-radius: 16px;
@@ -103,8 +111,67 @@
   justify-content: space-between;
   min-height: 40px;
 }
+.dashboard-options li {
+  position: relative;
+  display: flex;
+  align-items: center;
+  border-radius: var(--radius-sm);
+  background: var(--color-card);
+}
+.dashboard-options ol[data-drag] li {
+  transform: translateY(var(--move-y, 0));
+  user-select: none;
+}
+.dashboard-options li[data-lifted] {
+  z-index: 1;
+  box-shadow: var(--shadow-card-hover);
+  background: var(--color-surface);
+}
+.dashboard-options li button {
+  display: grid;
+  place-items: center;
+  flex: 0 0 36px;
+  height: 44px;
+  border-radius: var(--radius-sm);
+  color: var(--color-muted);
+}
+.dashboard-options li button:disabled {
+  opacity: 0.35;
+}
+.dashboard-options li button:enabled:is(:hover, :focus-visible) {
+  color: var(--color-ink);
+  background: var(--color-surface);
+}
+.dashboard-options li svg {
+  width: 16px;
+  height: 16px;
+}
+.dashboard-options .layout-grip {
+  touch-action: none;
+  cursor: grab;
+}
+.dashboard-options .layout-grip:active {
+  cursor: grabbing;
+}
 .dashboard-options label {
   cursor: pointer;
+  min-width: 0;
+  flex: 1;
+  justify-content: start;
+  gap: 10px;
+  overflow-wrap: anywhere;
+}
+.dashboard-options input {
+  flex: none;
+}
+@media (max-width: 767px) {
+  .dashboard-options li button {
+    flex-basis: 44px;
+  }
+  .dashboard-options label,
+  .dashboard-options footer button {
+    min-height: 44px;
+  }
 }
 .dashboard-options input {
   width: 17px;
@@ -310,7 +377,7 @@
   padding-block: 10px;
 }
 @media (max-width: 1099px) {
-  :root .overview-data-grid {
+  :root .overview-panel-row:has(> :nth-child(2)) {
     grid-template-columns: minmax(0, 1fr);
   }
 }

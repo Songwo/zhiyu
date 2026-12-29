@@ -97,7 +97,7 @@
 .bar-track i {
   width: 100%;
   border-radius: 5px 5px 0 0;
-  background-color: color-mix(in srgb, var(--color-link) 84%, var(--color-card));
+  background-color: var(--chart-primary);
   transition:
     height var(--dur-base) var(--ease-out),
     background-color var(--dur-fast);

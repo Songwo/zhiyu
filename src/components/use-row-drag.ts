@@ -1,7 +1,7 @@
 import { useEffect, useRef, type PointerEvent as ReactPointerEvent } from "react";
 
 /** 只从把手开始，按行预览，松手后才改变设置。边缘滚动也使用缩放后的实际尺寸。 */
-export function useFavoriteDrag() {
+export function useRowDrag(paneSelector: string) {
   const cancel = useRef<(() => void) | null>(null);
   useEffect(() => () => cancel.current?.(), []);
 
@@ -9,7 +9,7 @@ export function useFavoriteDrag() {
     if (!event.isPrimary || event.button !== 0 || cancel.current) return;
     const grip: HTMLButtonElement = event.currentTarget;
     const row = grip.closest("li");
-    const pane = grip.closest<HTMLElement>(".sidebar-order");
+    const pane = grip.closest<HTMLElement>(paneSelector);
     const list = row?.parentElement;
     if (!row || !pane || !list || list.childElementCount < 2) return;
     const rows = Array.from(list.querySelectorAll("li"));

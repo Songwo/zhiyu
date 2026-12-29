@@ -164,3 +164,30 @@ test("Web 资产延迟返回的同步读取不会覆盖等待中的本地编辑"
   await queue.flush();
   assert.deepEqual(writes, [["local", "v1"]]);
 });
+
+test("失败的最新资产快照以原始版本暂存，撤销和提交后清除", async () => {
+  const journal = [];
+  let online = false;
+  const { queue } = fixture({
+    write: async () => {
+      if (!online) throw new Error("offline");
+    },
+    journal: async (value, revision) => journal.push([value, revision]),
+  });
+  await queue.load();
+  queue.enqueue(snapshot("first"));
+  await assert.rejects(queue.flush());
+  queue.enqueue(snapshot("second"));
+  assert.deepEqual(journal.at(-1), [snapshot("second"), "v1"]);
+  queue.enqueue(snapshot("initial"));
+  assert.deepEqual(journal.at(-1), [null, null]);
+  queue.enqueue(snapshot("third"));
+  await assert.rejects(queue.flush());
+  online = true;
+  await queue.flush();
+  assert.deepEqual(journal.slice(-2), [
+    [snapshot("third"), "v1"],
+    [null, null],
+  ]);
+  assert.equal(queue.busy(), false);
+});

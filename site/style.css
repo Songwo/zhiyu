@@ -1,13 +1,13 @@
-/* 知屿产品主页：与应用同一套暖灰底色、松绿强调色与琥珀色提示。 */
+/* 知屿产品主页：沿用工作区暖灰底色和高对比主操作。 */
 :root {
-  --bg: #f7f6f2;
+  --bg: #fafafa;
   --card: #ffffff;
-  --ink: #22231f;
-  --muted: #61635b;
-  --subtle: #696c62;
-  --line: rgba(37, 39, 28, 0.09);
-  --accent: #245c40;
-  --accent-soft: #e5ede7;
+  --ink: #0c0a09;
+  --muted: #635d59;
+  --subtle: #6b645f;
+  --line: #e7e5e4;
+  --accent: #1c1917;
+  --accent-soft: #f5f5f4;
   --amber: #d99335;
   --secondary: #5e966e;
   --plum: #946883;
@@ -20,14 +20,14 @@
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #151613;
-    --card: #21221f;
-    --ink: #f1f2ec;
-    --muted: #b4b7ad;
-    --subtle: #a2a69a;
-    --line: rgba(255, 255, 255, 0.08);
-    --accent: #a4dcb9;
-    --accent-soft: rgba(164, 220, 185, 0.16);
+    --bg: #171411;
+    --card: #0c0a09;
+    --ink: #fafaf9;
+    --muted: #c5bfba;
+    --subtle: #a8a29e;
+    --line: #292524;
+    --accent: #fafaf9;
+    --accent-soft: #292524;
     --secondary: #a6c7aa;
     --plum: #cea8c9;
     --shadow-card: 0 0 0 1px rgba(255, 255, 255, 0.07), 0 16px 36px -20px rgba(0, 0, 0, 0.8);

@@ -29,7 +29,7 @@ import type { ViewId } from "@/lib/types";
 import { useAttention } from "@/lib/use-attention";
 import { Button } from "./ui/button";
 import { pageIntent } from "./page-intent";
-import { useFavoriteDrag } from "./use-favorite-drag";
+import { useRowDrag } from "./use-row-drag";
 
 /** 每次打开都先展示完整目录。星标和页面跳转是两个独立按钮。 */
 export function SidebarDirectory({
@@ -44,7 +44,7 @@ export function SidebarDirectory({
   const save = useSettings((s) => s.setSidebarFavorites);
   const [ordering, setOrdering] = useState(false);
   const [feedback, setFeedback] = useState("");
-  const drag = useFavoriteDrag();
+  const drag = useRowDrag(".sidebar-order");
   const [query, setQuery] = useState("");
   const input = useRef<HTMLInputElement>(null);
   const hint = useSearchHint(input, "directory", !ordering);

@@ -13,7 +13,7 @@
  * 服务所在主机自己的 CPU / 内存 / 磁盘 / 网络见 host-stats.mjs。
  */
 import { createServer } from "node:http";
-import { createHash, randomBytes, scrypt, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, randomBytes, scrypt, timingSafeEqual } from "node:crypto";
 import { mkdir, readFile, rm, stat } from "node:fs/promises";
 import { extname, join, normalize, relative, resolve, sep } from "node:path";
 import { assetVariant, hashedAsset } from "./static-assets.mjs";
@@ -93,6 +93,10 @@ class HttpError extends Error {
 }
 
 const sha256 = (value) => createHash("sha256").update(value).digest("hex");
+
+// Purpose-specific key for one login. The browser never receives the cookie or its hash in JS.
+const assetDraftKey = (session) =>
+  createHmac("sha256", Buffer.from(session.key, "hex")).update("zhiyu/web/asset-draft/v1").digest();
 
 async function readJson(file) {
   try {
@@ -837,7 +841,7 @@ export async function createWebServer({
     "GET /api/web/store/revision": async (_req, res) =>
       serial(async () => send(res, 200, { revision: await fileRevision(files.store) })),
 
-    "GET /api/web/store": async (req, res) =>
+    "GET /api/web/store": async (req, res, session) =>
       serial(async () => {
         const raw = await readFile(files.store).catch((e) =>
           e.code === "ENOENT" ? null : Promise.reject(e),
@@ -845,11 +849,22 @@ export async function createWebServer({
         const data = raw
           ? normalizeSnapshotImages(JSON.parse(raw.toString("utf8")), { strict: false })
           : null;
-        send(res, 200, { revision: raw ? sha256(raw) : null, data });
+        send(
+          res,
+          200,
+          { revision: raw ? sha256(raw) : null, data },
+          { "X-Zhiyu-Draft-Key": assetDraftKey(session).toString("base64") },
+        );
       }),
 
-    "PUT /api/web/store": async (req, res) => {
+    "PUT /api/web/store": async (req, res, session) => {
       const input = await json(req);
+      // A login in another tab may have replaced the cookie since the recovery prompt opened.
+      if (
+        input?.draftScope !== undefined &&
+        input.draftScope !== sha256(assetDraftKey(session)).slice(0, 32)
+      )
+        throw new HttpError(409, "草稿所属的登录会话已更换");
       if (!input || typeof input.data !== "object" || input.data === null)
         throw new HttpError(400, "资料格式不正确");
       let normalized;

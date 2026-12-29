@@ -25,7 +25,7 @@
 }
 .accent-choices {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 10px;
   margin-top: 10px;
 }
@@ -74,8 +74,9 @@
   width: 14px;
   height: 14px;
 }
-@container settings-pane (max-width: 350px) {
+@container settings-pane (max-width: 420px) {
   .accent-choices {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 6px;
   }
   .accent-choices button {
@@ -125,13 +126,13 @@
   overflow: hidden;
 }
 .theme-sample {
-  --sample-bg: #f8f8f5;
+  --sample-bg: #fafafa;
   --sample-card: #fff;
-  --sample-line: #dadbd3;
-  --sample-text: #444740;
-  --sample-action: #262823;
+  --sample-line: #d6d3d1;
+  --sample-text: #44403b;
+  --sample-action: #1c1917;
   --sample-accent: var(--accent-day);
-  background: #e9eae4;
+  background: #f5f5f4;
   grid-area: 1 / 1;
   display: grid;
   place-items: end center;
@@ -139,13 +140,13 @@
   padding: 4% 5% 0;
 }
 .theme-sample[data-tone="dark"] {
-  --sample-bg: #151613;
-  --sample-card: #21221f;
-  --sample-line: #444740;
-  --sample-text: #f1f2ec;
-  --sample-action: #f0f1e9;
+  --sample-bg: #171411;
+  --sample-card: #0c0a09;
+  --sample-line: #44403b;
+  --sample-text: #fafaf9;
+  --sample-action: #fafaf9;
   --sample-accent: var(--accent-night);
-  background: #33352f;
+  background: #292524;
 }
 .theme-sample + .theme-sample {
   clip-path: inset(0 0 0 50%);

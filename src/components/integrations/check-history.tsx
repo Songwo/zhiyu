@@ -1,6 +1,14 @@
 import { hostBridge } from "@/lib/web-bridge";
 import { useEffect, useState } from "react";
-import { Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import {
+  CartesianGrid,
+  Line,
+  LineChart,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
 import { t, intlLocale } from "@/lib/i18n";
 import type { ProbeCheckResult } from "@/lib/integrations";
 import { Button } from "../ui/button";
@@ -49,7 +57,7 @@ export default function CheckHistory({
     <section className="space-y-4" aria-label={t("延迟与检查记录")}>
       <div className="integration-toolbar">
         <h4 className="font-medium text-meta">{t("延迟与检查记录")}</h4>
-        <div className="flex gap-1" role="group" aria-label={t("时间范围")}>
+        <div className="metric-periods" role="group" aria-label={t("时间范围")}>
           {(["1h", "24h", "7d"] as const).map((value) => (
             <button
               key={value}
@@ -86,14 +94,17 @@ export default function CheckHistory({
                 })),
                 intervalSeconds * 1000,
               )}
-              margin={{ top: 8, right: 8, bottom: 4, left: -12 }}
+              margin={{ top: 8, right: 2, bottom: 4, left: 8 }}
             >
+              <CartesianGrid vertical={false} stroke="var(--color-line)" strokeDasharray="3 5" />
               <XAxis
+                tickLine={false}
+                axisLine={false}
                 dataKey="time"
                 type="number"
                 domain={["dataMin", "dataMax"]}
                 minTickGap={45}
-                tick={{ fontSize: 11 }}
+                tick={{ fontSize: 11, fill: "var(--color-muted)" }}
                 tickFormatter={(value) =>
                   new Date(value).toLocaleString(
                     intlLocale(),
@@ -103,10 +114,18 @@ export default function CheckHistory({
                   )
                 }
               />
-              <YAxis tick={{ fontSize: 11 }} />
+              <YAxis
+                orientation="right"
+                axisLine={false}
+                tickLine={false}
+                width={46}
+                tick={{ fontSize: 11, fill: "var(--color-muted)" }}
+              />
               <Tooltip
                 labelFormatter={(value) => dateText(new Date(Number(value)).toISOString())}
                 contentStyle={{
+                  borderRadius: "var(--radius-md)",
+                  boxShadow: "var(--shadow-raised)",
                   background: "var(--color-card)",
                   color: "var(--color-ink)",
                   borderColor: "var(--color-line)",
@@ -115,8 +134,8 @@ export default function CheckHistory({
               <Line
                 name={t("延迟（毫秒）")}
                 dataKey="latencyMs"
-                stroke="var(--color-ok)"
-                strokeWidth={2}
+                stroke="var(--chart-olive)"
+                strokeWidth={1.65}
                 dot={samples.length < 3}
                 isAnimationActive={false}
                 connectNulls={false}

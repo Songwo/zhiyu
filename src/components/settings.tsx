@@ -317,6 +317,7 @@ function AccentPicker() {
   const accent = useSettings((s) => s.accent);
   const setAccent = useSettings((s) => s.setAccent);
   const labels: Record<Accent, string> = {
+    stone: t("暖灰"),
     pine: t("松绿"),
     graphite: t("石墨"),
     clay: t("陶土"),

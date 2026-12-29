@@ -10,7 +10,11 @@ export class WebConflictError extends Error {}
 /** 同源 JSON 接口。改动类请求带上 x-zhiyu 头；登录过期时回到登录页。 */
 export async function webApi<T>(
   path: string,
-  { method = "GET", body }: { method?: string; body?: unknown } = {},
+  {
+    method = "GET",
+    body,
+    onHeaders,
+  }: { method?: string; body?: unknown; onHeaders?: (headers: Headers) => void } = {},
 ): Promise<T> {
   const res = await fetch(`/api/web/${path}`, {
     method,
@@ -29,6 +33,7 @@ export async function webApi<T>(
   const data = await res.json().catch(() => ({}));
   if (res.status === 409) throw new WebConflictError(data.error ?? "资料已在其他设备更新");
   if (!res.ok) throw new Error(data.error ?? `请求失败（${res.status}）`);
+  onHeaders?.(res.headers);
   return data as T;
 }
 

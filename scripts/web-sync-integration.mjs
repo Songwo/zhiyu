@@ -142,10 +142,71 @@ async function exercise(browser, next) {
     assert.equal(writes, before + 1);
     assert.deepEqual((await read()).data.state.reminders, remote.data.state.reminders);
     assert.equal(await beforeUnloadBlocked(), false);
+    // A new page may only restore a confirmed local draft against its original server revision.
+    const persisted = page.getByText(/修改已加密暂存到本机/);
+    const recovery = page.getByRole("heading", { name: "发现未同步的资产修改" });
+    blocked = true;
+    await add("关页恢复测试");
+    await persisted.waitFor();
+    const previous = await read();
+    assert.equal(previous.data.state.reminders.length, 2);
+    const disk = await page.evaluate(async () => {
+      const request = indexedDB.open("zhiyu-pending-assets");
+      return new Promise((resolve, reject) => {
+        request.onerror = () => reject(request.error);
+        request.onsuccess = () => {
+          const get = request.result.transaction("drafts").objectStore("drafts").getAll();
+          get.onsuccess = () => {
+            const row = get.result[0];
+            resolve([get.result.length, Object.keys(row).sort(), row.sealed.byteLength]);
+            request.result.close();
+          };
+        };
+      });
+    });
+    assert.equal(disk[0], 1);
+    assert.deepEqual(disk[1], ["id", "iv", "saved", "sealed"]);
+    assert.ok(disk[2] > 16);
+    blocked = false;
+    const review = async () => {
+      await page.reload({ waitUntil: "domcontentloaded" });
+      await recovery.waitFor();
+    };
+    await review();
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.screenshot({
+      path: "screenshots/draft-recovery-" + (next ? "next" : "vite") + ".png",
+    });
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+    await page.setViewportSize({ width: 1280, height: 900 });
+    assert.deepEqual(await read(), previous);
+    await page.getByRole("button", { name: "恢复并保存" }).click();
+    await page.locator('[data-app-ready="true"]').waitFor();
+    assert.ok((await read()).data.state.reminders.some((r) => r.title === "关页恢复测试"));
+    if (!next)
+      await page
+        .getByRole("navigation", { name: "主导航" })
+        .getByRole("button", { name: "续费", exact: true })
+        .click();
+    blocked = true;
+    await add("旧版草稿");
+    await persisted.waitFor();
+    const updated = await read();
+    updated.data.state.reminders[0].title = "另一台设备已保存";
+    assert.equal((await context.request.put(store, { headers, data: updated })).status(), 200);
+    blocked = false;
+    await review();
+    assert.equal(await page.getByRole("button", { name: "恢复并保存" }).count(), 0);
+    await page.getByRole("button", { name: "删除本机草稿" }).click();
+    await page.getByRole("button", { name: "取消", exact: true }).click();
+    await page.getByRole("button", { name: "删除本机草稿" }).click();
+    await page.getByRole("button", { name: "确认删除", exact: true }).click();
+    await page.locator('[data-app-ready="true"]').waitFor();
+    assert.deepEqual((await read()).data, updated.data);
     assert.deepEqual(failures, []);
     console.log(
       next ? "Next" : "Vite",
-      "sync passed: initial retry, focus, manual/online retry, conflict",
+      "sync passed: initial retry, focus, manual/online retry, conflict, encrypted reload and stale draft",
     );
   } finally {
     resume.resolve();

@@ -39,11 +39,11 @@ type TerminalAppearance = ReturnType<typeof normalizeTerminalAppearance>;
 
 export type ThemeChoice = "system" | "light" | "dark";
 export type ResolvedTheme = "light" | "dark";
-export const ACCENTS = ["pine", "graphite", "clay"] as const;
+export const ACCENTS = ["stone", "pine", "graphite", "clay"] as const;
 export type Accent = (typeof ACCENTS)[number];
 
 function readAccent(value: unknown): Accent {
-  return ACCENTS.find((key) => key === value) ?? "pine";
+  return ACCENTS.find((key) => key === value) ?? "stone";
 }
 
 interface SettingsState {
@@ -205,7 +205,7 @@ export const useSettings = create<SettingsState>()(
       language: "system",
       setLanguage: (language) => set({ language }),
       theme: "system",
-      accent: "pine",
+      accent: "stone",
       setAccent: (accent) => set({ accent: readAccent(accent) }),
       resolved: "light",
       setTheme: (theme) => set({ theme, resolved: resolveTheme(theme) }),

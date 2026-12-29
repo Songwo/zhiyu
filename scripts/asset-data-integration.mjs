@@ -120,6 +120,7 @@ await runIsolatedWorkspaces("data-actions", sample, async ({ page, which, contex
     // 两个 Web 入口共享外观设置。每种强调色的缩略图都要匹配实际链接色。
     const colors = new Set();
     for (const [key, label] of [
+      ["stone", "暖灰"],
       ["graphite", "石墨"],
       ["clay", "陶土"],
       ["pine", "松绿"],
@@ -137,7 +138,7 @@ await runIsolatedWorkspaces("data-actions", sample, async ({ page, which, contex
       assert.equal(actual, preview);
       colors.add(actual);
     }
-    assert.equal(colors.size, 3);
+    assert.equal(colors.size, 4);
     await option.scrollIntoViewIfNeeded();
     assert.ok(await themes.evaluate((el) => el.scrollWidth <= el.clientWidth + 1));
     assert.ok(

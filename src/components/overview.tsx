@@ -132,7 +132,7 @@ export function Overview() {
     costs.certs.length +
     otherCount;
   const statStrip = (
-    <section className="stat-strip" aria-label={t("资产摘要")}>
+    <section className="stat-strip overview-summary-line" aria-label={t("资产摘要")}>
       {stats.map(({ label, value, detail, icon: Icon, view }) => (
         <button
           type="button"
@@ -233,7 +233,44 @@ export function Overview() {
       </div>
     </PageSection>
   ) : null;
-  const { visible, control } = useDashboardLayout();
+  const { panels, control } = useDashboardLayout();
+  const modules = {
+    host: (
+      <Suspense fallback={null}>
+        <HostPulse />
+      </Suspense>
+    ),
+    upcoming: <UpcomingRenewals showEmpty />,
+    operations: <OperationsCenter />,
+    forecast: <ForecastPanel compact />,
+    activity: <ActivityJournal />,
+    attention: attentionSection ?? (
+      <PageSection
+        className="overview-attention"
+        title={
+          <>
+            <ListChecks aria-hidden="true" />
+            {t("待处理事项")}
+          </>
+        }
+        aria-label={t("待处理事项")}
+      >
+        <p className="overview-quiet-state">
+          <CircleCheck aria-hidden="true" />
+          {t("暂无待处理事项")}
+        </p>
+      </PageSection>
+    ),
+  };
+  // Pair adjacent compact panels. A full-width chart always starts on its own row.
+  const rows: (keyof typeof modules)[][] = [["attention"]];
+  const wide = (panel: keyof typeof modules) =>
+    panel === "host" || panel === "activity" || panel === "attention";
+  for (const panel of panels) {
+    const row = rows[rows.length - 1];
+    if (row.length === 1 && !wide(row[0]) && !wide(panel)) row.push(panel);
+    else rows.push([panel]);
+  }
   const web = isWeb();
   const headline = assetTotal
     ? counts.total
@@ -257,57 +294,20 @@ export function Overview() {
           </Button>
         </div>
       </header>
+      {statStrip}
       {!assetTotal && <QuickStart />}
-      {web && visible("host") && (
-        <Suspense fallback={null}>
-          <HostPulse />
-        </Suspense>
-      )}
-      {web && statStrip}
       <div className="overview-data-grid">
-        <div className="grid min-w-0 gap-5">
-          {attentionSection ?? (
-            <PageSection
-              className="overview-attention"
-              title={
-                <>
-                  <ListChecks aria-hidden="true" />
-                  {t("待处理事项")}
-                </>
-              }
-              aria-label={t("待处理事项")}
-            >
-              <p className="overview-quiet-state">
-                <CircleCheck aria-hidden="true" />
-                {t("暂无待处理事项")}
-              </p>
-            </PageSection>
-          )}
-          {visible("operations") && <OperationsCenter />}
-        </div>
-        {(visible("upcoming") || visible("forecast")) && (
-          <div className="grid min-w-0 gap-5">
-            {visible("upcoming") && <UpcomingRenewals showEmpty />}
-            {visible("forecast") && <ForecastPanel compact />}
+        {rows.map((row) => (
+          <div key={row.join("-")} className="overview-panel-row">
+            {row.map((panel) => (
+              <div key={panel} className="overview-slot" data-overview-panel={panel}>
+                {modules[panel]}
+              </div>
+            ))}
           </div>
-        )}
+        ))}
       </div>
-      {!web && (
-        <section className="overview-summary-line" aria-label={t("资产摘要")}>
-          {stats.map(({ label, value, view, icon: Icon, detail }) => (
-            <button type="button" key={view} {...pageIntent(view)} onClick={() => setView(view)}>
-              <span>
-                <Icon aria-hidden="true" />
-                {t(label)}
-              </span>
-              <strong>{value}</strong>
-              <small>{detail}</small>
-            </button>
-          ))}
-        </section>
-      )}
       {assetTotal > 0 && <QuickStart />}
-      {visible("activity") && <ActivityJournal />}
     </div>
   );
 }

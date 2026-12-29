@@ -667,3 +667,29 @@ test("桌面版同名频道：只放行白名单，凭据随请求带来，服�
   setCookie("");
   assert.equal((await fetch(base + "/api/web/events")).status, 401);
 });
+
+test("离线暂存密钥只随登录后的快照返回，重新登录后更换", async (t) => {
+  const { call, web } = await rig(t);
+  const key = async () => (await call("/api/web/store")).headers.get("x-zhiyu-draft-key");
+  assert.equal(await key(), null);
+  await call("/api/web/setup", { method: "POST", body: { ...account, token: web.setupToken } });
+  const first = await key();
+  assert.equal(Buffer.from(first, "base64").length, 32);
+  assert.equal(await key(), first);
+  await call("/api/web/logout", { method: "POST", body: {} });
+  assert.equal(await key(), null);
+  await call("/api/web/login", { method: "POST", body: account });
+  assert.notEqual(await key(), first);
+  assert.ok(await key());
+  const { createHash } = await import("node:crypto");
+  const scope = createHash("sha256")
+    .update(Buffer.from(first, "base64"))
+    .digest("hex")
+    .slice(0, 32);
+  const rejected = await call("/api/web/store", {
+    method: "PUT",
+    body: { data: { state: {}, version: 0 }, revision: null, draftScope: scope },
+  });
+  assert.equal(rejected.status, 409);
+  assert.equal((await (await call("/api/web/store")).json()).data, null);
+});

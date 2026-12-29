@@ -5,6 +5,7 @@ type Transport = {
   read: () => Promise<Snapshot>;
   save: (data: unknown, revision: string | null) => Promise<{ revision: string }>;
   onConflict: () => Promise<void>;
+  journal?: (value: string | null, revision: string | null) => Promise<void>;
 };
 type Problem = "unsaved" | "conflict" | null;
 
@@ -30,7 +31,7 @@ function serializeSnapshot({ data, revision }: Snapshot) {
   return JSON.stringify(data);
 }
 
-/** One writer per tab. Failed snapshots live in memory only and keep their original revision. */
+/** One writer per tab. Encrypted recovery copies always retain the original server revision. */
 export function createWebSnapshot(transport: Transport) {
   let revision: string | null | undefined;
   let acknowledged: string | null = null;
@@ -59,6 +60,19 @@ export function createWebSnapshot(transport: Transport) {
     return value;
   }
 
+  let journaled = false;
+  function persistFailure() {
+    if (!transport.journal || revision === undefined || pending === null) return;
+    journaled = true;
+    return transport.journal(pending, revision);
+  }
+
+  function clearDraft() {
+    if (!journaled) return;
+    journaled = false;
+    return transport.journal?.(null, null);
+  }
+
   function enqueue(value: string) {
     if (revision === undefined) throw new Error("Workspace not loaded");
     if (problem === "conflict") throw new WebConflictError("Workspace needs refreshing");
@@ -66,7 +80,12 @@ export function createWebSnapshot(transport: Transport) {
     // Undo before the debounce expires cancels the pending write. Undo during an active
     // request must instead follow that request using its new revision.
     pending = !active && value === acknowledged ? null : value;
-    if (pending === null) report(null);
+    if (pending === null) {
+      void clearDraft();
+      report(null);
+    } else if (problem === "unsaved" || globalThis.navigator?.onLine === false) {
+      void persistFailure();
+    }
   }
 
   async function drain() {
@@ -81,20 +100,24 @@ export function createWebSnapshot(transport: Transport) {
         generation++;
         revision = saved.revision;
         acknowledged = value;
+        if (journaled && pending !== null) void persistFailure();
       } catch (error) {
         if (error instanceof WebConflictError) {
           // Every queued change shares the rejected base revision. Replaying any of them
           // after a reload would overwrite another device's successful edit.
           pending = null;
           report("conflict");
+          await clearDraft();
           await transport.onConflict().catch(() => {});
         } else {
           pending ??= value;
           report("unsaved");
+          await persistFailure();
         }
         throw error;
       }
     }
+    if (journaled) await clearDraft();
     report(null);
   }
 

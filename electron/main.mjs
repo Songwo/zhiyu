@@ -421,7 +421,7 @@ async function createWindow() {
   win = new BrowserWindow({
     ...initialWindowBounds(screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea),
     show: false,
-    backgroundColor: "#151613",
+    backgroundColor: "#171411",
     // 窗口和托盘使用 PNG；ICO 用于 Windows 可执行文件及安装快捷方式。
     icon: app.isPackaged
       ? join(process.resourcesPath, "icon.png")
