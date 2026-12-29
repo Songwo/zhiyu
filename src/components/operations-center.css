@@ -1,0 +1,358 @@
+.overview-operations {
+  min-width: 0;
+  container: operations / inline-size;
+  font-size: var(--text-meta);
+}
+.monitor-toolbar,
+.monitor-switches,
+.monitor-tools,
+.monitor-tabs,
+.monitor-tabs button,
+.monitor-health-filters,
+.monitor-health-filters button,
+.monitor-matches,
+.monitor-matches button,
+.monitor-more,
+.monitor-events .ops-event {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.monitor-toolbar,
+.monitor-switches,
+.monitor-matches {
+  justify-content: space-between;
+}
+.monitor-toolbar {
+  gap: 10px 24px;
+}
+.monitor-tools {
+  margin-inline-start: auto;
+}
+.monitor-action,
+.monitor-search,
+.monitor-tools .monitor-order {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 36px;
+  background: var(--color-card);
+  border: 1px solid var(--color-line);
+  color: var(--color-ink);
+  font-size: var(--text-meta);
+  box-shadow: none;
+  border-radius: var(--radius-pill);
+}
+.monitor-toolbar h2 {
+  font-size: var(--text-body);
+  font-weight: 650;
+}
+.monitor-action {
+  width: 36px;
+  padding: 0;
+  flex: none;
+}
+.monitor-action:is(:hover, [aria-pressed="true"]) {
+  background: var(--color-surface);
+  border-color: var(--color-line-strong);
+}
+.monitor-action svg,
+.monitor-search svg,
+.monitor-more svg,
+.monitor-matches button svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+.monitor-search {
+  padding: 0 12px;
+  width: clamp(194px, 23cqi, 260px);
+  gap: 7px;
+  color: var(--color-muted);
+  cursor: text;
+}
+.monitor-search input {
+  width: 100%;
+  min-width: 0;
+  background: none;
+  color: var(--color-ink);
+  outline: none;
+  font: inherit;
+  box-shadow: none;
+  border: 0;
+}
+.monitor-search input::placeholder {
+  color: var(--color-muted);
+  opacity: 1;
+}
+.monitor-search:focus-within {
+  border-color: var(--color-link);
+  box-shadow: var(--shadow-focus-ring);
+}
+.monitor-tools .monitor-order {
+  width: auto;
+  min-width: 110px;
+  padding: 4px 12px;
+  gap: 10px;
+}
+.monitor-tools .monitor-order > span:first-child {
+  text-align: center;
+}
+.monitor-switches {
+  gap: 6px 18px;
+  margin-top: 6px;
+  border-bottom: 1px solid var(--color-line);
+}
+.monitor-tabs {
+  gap: 20px;
+}
+.monitor-tabs button {
+  position: relative;
+  min-height: 44px;
+  color: var(--color-muted);
+  font-weight: 500;
+  gap: 6px;
+}
+.monitor-tabs button:is(:hover, [aria-pressed="true"]) {
+  color: var(--active-ink);
+}
+.monitor-tabs button[aria-pressed="true"] {
+  font-weight: 640;
+}
+.monitor-tabs button[aria-pressed="true"]::after {
+  content: "";
+  position: absolute;
+  bottom: -1px;
+  inset-inline: 0;
+  height: 2px;
+  background: currentColor;
+}
+.monitor-tabs button span {
+  color: var(--color-muted);
+  font-size: var(--text-2xs);
+  font-weight: 500;
+}
+.monitor-health-filters {
+  gap: 4px 12px;
+}
+.monitor-health-filters button {
+  display: inline-flex;
+  flex-wrap: nowrap;
+  gap: 6px;
+  min-height: 36px;
+  color: var(--color-muted);
+  border-radius: var(--radius-xs);
+  padding: 3px;
+  font-size: var(--text-2xs);
+  transition:
+    color var(--dur-fast),
+    background-color var(--dur-fast);
+}
+.monitor-health-filters button::before {
+  content: "";
+  border-radius: 50%;
+  width: 6px;
+  height: 6px;
+  flex: none;
+  background: var(--color-subtle);
+}
+.monitor-health-filters button[data-health="online"]::before {
+  background: var(--color-dot-online);
+}
+.monitor-health-filters button[data-health="alerts"]::before {
+  background: var(--color-dot-warning);
+}
+.monitor-health-filters button b {
+  color: var(--color-ink);
+  font-weight: 600;
+}
+.monitor-health-filters button:hover {
+  color: var(--color-ink);
+}
+.monitor-health-filters button[aria-pressed="true"] {
+  background: var(--active-bg);
+  color: var(--active-ink);
+  box-shadow: 0 0 0 1px var(--color-line-strong);
+}
+.monitor-matches {
+  min-height: 40px;
+  font-size: var(--text-2xs);
+  color: var(--color-muted);
+}
+.monitor-matches button,
+.monitor-more {
+  min-height: 40px;
+  font-weight: 540;
+  color: var(--color-link);
+}
+.monitor-more {
+  margin: 10px auto 0;
+}
+.monitor-events .ops-event {
+  min-height: 48px;
+  padding: 10px 0;
+  border-radius: 0;
+  gap: 8px;
+  width: 100%;
+  text-align: start;
+  border-bottom: 1px solid var(--color-line);
+}
+.monitor-events button.ops-event:hover {
+  color: var(--color-link);
+  background: var(--color-surface);
+}
+.monitor-events .ops-event > span:first-child {
+  min-width: 0;
+  flex: 1 1 200px;
+  overflow-wrap: anywhere;
+}
+.monitor-events .ops-event time {
+  color: var(--color-muted);
+  font-size: var(--text-2xs);
+}
+.monitor-item .monitor-check {
+  width: 22%;
+}
+.monitor-item .monitor-health {
+  width: 16%;
+}
+.monitor-item .reading-expiry {
+  width: 18%;
+}
+.monitor-item[data-state="offline"] .monitor-health b {
+  color: var(--critical-ink);
+}
+.monitor-item[data-state="warning"] .monitor-health b {
+  color: var(--color-warning);
+}
+.monitor-empty {
+  padding: 28px 0;
+  text-align: center;
+  color: var(--color-muted);
+}
+@container reading-row (max-width: 440px) {
+  .monitor-item .monitor-check {
+    display: none;
+  }
+  .monitor-item .reading-expiry {
+    display: grid;
+    width: 22%;
+  }
+  .monitor-item .monitor-health {
+    width: 18%;
+  }
+}
+@container reading-row (max-width: 300px) {
+  .monitor-item .monitor-health {
+    display: none;
+  }
+  .monitor-item .reading-expiry {
+    width: 27%;
+  }
+}
+.monitor-search-toggle {
+  display: none;
+}
+@container operations (max-width: 929px) {
+  .monitor-density {
+    display: none;
+  }
+}
+@container operations (max-width: 635px) {
+  .monitor-toolbar {
+    display: flex;
+    gap: 4px 8px;
+  }
+  .monitor-tools {
+    display: contents;
+  }
+  .monitor-search-toggle {
+    display: grid;
+    margin-inline-start: auto;
+  }
+  .monitor-search[data-open="false"] {
+    display: none;
+  }
+  .monitor-tools .monitor-order {
+    min-width: 82px;
+    max-width: 40%;
+    gap: 5px;
+    padding-inline: 9px;
+  }
+  .monitor-search {
+    order: 5;
+    flex: 1 0 100%;
+    font-size: 16px;
+  }
+  .monitor-switches {
+    margin-top: 2px;
+    gap: 2px;
+  }
+  .monitor-tabs {
+    gap: 4px 18px;
+  }
+  .monitor-health-filters {
+    gap: 4px 10px;
+  }
+  .monitor-health-filters button,
+  .monitor-action,
+  .monitor-search,
+  .monitor-tools .monitor-order,
+  .monitor-matches button,
+  .monitor-more {
+    min-height: 44px;
+  }
+  .monitor-action {
+    width: 44px;
+  }
+  .monitor-health-filters button {
+    padding-inline: 0;
+  }
+}
+@container operations (max-width: 365px) {
+  .monitor-toolbar {
+    column-gap: 4px;
+  }
+  .monitor-search {
+    padding-inline: 10px;
+    gap: 5px;
+  }
+  .monitor-tools .monitor-order {
+    max-width: 38%;
+    padding-inline: 6px;
+    font-size: var(--text-2xs);
+  }
+
+  .monitor-tabs {
+    width: 100%;
+    justify-content: space-between;
+    gap: 4px 6px;
+  }
+  .monitor-tabs button {
+    gap: 3px;
+    font-size: var(--text-2xs);
+  }
+  .monitor-health-filters {
+    gap: 2px 10px;
+  }
+  .monitor-health-filters button {
+    gap: 4px;
+  }
+}
+@container operations (max-width: 265px) {
+  .monitor-toolbar h2 {
+    flex: 1 0 100%;
+  }
+  .monitor-tools .monitor-order {
+    flex: 1;
+    max-width: none;
+  }
+  .monitor-tabs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .monitor-tabs button {
+    justify-content: center;
+  }
+}

@@ -11,6 +11,7 @@ export interface OpsFilter {
   health: OpsHealth;
   search: string;
   byExpiry: boolean;
+  originalOrder?: boolean;
 }
 
 export const defaultOpsFilter: OpsFilter = {
@@ -59,6 +60,7 @@ export function operationsIndex({ servers, domains, certs }: Assets, today: stri
       status,
       health,
       date,
+      detail: "registrar" in asset ? asset.registrar : "issuer" in asset ? asset.issuer : undefined,
       probedAt: asset.probedAt,
       failed: Boolean(asset.probeError) && status !== "paused",
       days: date ? daysUntilDay(date, now) : null,
@@ -85,7 +87,7 @@ export function filterOperations(
 export function createOperationsFilter(index: ReturnType<typeof operationsIndex>) {
   const sorted = new Map<boolean, typeof index>();
   return (events: ActivityItem[], filter: OpsFilter) => {
-    let order = sorted.get(filter.byExpiry);
+    let order = filter.originalOrder ? index : sorted.get(filter.byExpiry);
     if (!order) {
       order = [...index].sort((a, b) => {
         const status = priority[a.status] - priority[b.status];

@@ -85,11 +85,13 @@ export function WorkspaceControls({
 export function WorkspaceSearch({
   label,
   placeholder = label,
+  hint,
   value,
   onChange,
 }: {
   label: string;
   placeholder?: string;
+  hint?: string;
   value: string;
   onChange: (value: string) => void;
 }) {
@@ -100,6 +102,7 @@ export function WorkspaceSearch({
       <Input
         ref={input}
         aria-label={label}
+        title={hint}
         placeholder={placeholder}
         value={value}
         onChange={(event) => onChange(event.target.value)}

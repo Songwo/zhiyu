@@ -40,7 +40,9 @@ export function CollectionCard({
             <FolderOpen className="collection-icon-open" />
           </span>
           <span className="collection-card-identity">
-            <span className="collection-card-title">{name}</span>
+            <span className="collection-card-title" title={name}>
+              {name}
+            </span>
             <span className="collection-card-description">{description}</span>
           </span>
           <span className="collection-card-count">

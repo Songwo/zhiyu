@@ -24,7 +24,6 @@ import {
 import {
   lazy,
   Suspense,
-  useCallback,
   useEffect,
   useLayoutEffect,
   useRef,
@@ -123,7 +122,7 @@ function AssetDetail({ asset }: { asset: ExpandState }) {
   const accountSection = useRef<HTMLDivElement>(null);
   const parent = NAV.find((item) => item.id === view);
 
-  const close = useCallback(() => setExpanded(null), [setExpanded]);
+  const close = () => setExpanded(null);
 
   useLayoutEffect(() => {
     // 键盘进入详情后，首个操作是返回。来自搜索或其他对话框时让原弹层先完成焦点交接。
@@ -146,18 +145,6 @@ function AssetDetail({ asset }: { asset: ExpandState }) {
     });
     return () => cancelAnimationFrame(frame);
   }, [asset.focus, serverTab]);
-
-  // Esc 返回列表；编辑器、确认框或解锁框打开时让它们自己处理。
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Escape" || e.defaultPrevented) return;
-      if (document.querySelector('[role="dialog"], [role="alertdialog"]')) return;
-      if (useVault.getState().prompt) return;
-      close();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [close]);
 
   const deleteAccount = async () => {
     if (!currentAccount || deleting) return;

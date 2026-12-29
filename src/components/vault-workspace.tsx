@@ -103,7 +103,7 @@ export function VaultWorkspace() {
     <section className="collection-workspace p-4" aria-label={t("密钥分组")}>
       {vaultApi() && (
         <div
-          className="vault-status mb-5 flex flex-wrap items-center gap-3 rounded-xl border border-line bg-card px-4 py-3"
+          className="vault-status mb-5 flex flex-wrap items-center gap-3 border-b border-line py-3"
           role="status"
         >
           {unlocked ? (

@@ -98,6 +98,11 @@
     display: none;
   }
 }
+@container titlebar (max-width: 320px) {
+  .app-titlebar .titlebar-crumbs {
+    display: none;
+  }
+}
 @container titlebar (max-width: 266px) {
   .app-titlebar > div {
     gap: 0;

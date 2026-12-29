@@ -57,7 +57,7 @@ await runIsolatedWorkspaces("filters", sample, async ({ page, which, stage }) =>
     await page.getByRole("option", { name: option, exact: true }).click();
   };
   const expiry = (option) => select("按到期时间筛选", option);
-  const cards = page.locator(".asset-card-grid article");
+  const cards = page.locator(".asset-batch article");
   const rows = page.locator(".asset-table tbody tr");
   const query = page.getByRole("textbox", { name: "筛选当前列表" });
   const scroll = page.locator(".workspace-scroll");
@@ -96,6 +96,12 @@ await runIsolatedWorkspaces("filters", sample, async ({ page, which, stage }) =>
   await button("重置筛选").click();
   stage("large lists and detail navigation");
   await count(cards, 48);
+  assert.equal(await button("列表视图").getAttribute("aria-pressed"), "true");
+  await select("列表排序", "到期优先");
+  assert.match(await cards.first().innerText(), /zone-3\.example/);
+  await select("列表排序", "名称");
+  assert.match(await cards.nth(2).innerText(), /zone-2\.example/);
+  await select("列表排序", "默认顺序");
   await button("加载更多").click();
   await count(cards, 96);
   const deep = page.locator('article[data-asset-id="zone-71"]');
@@ -226,6 +232,7 @@ await runIsolatedWorkspaces("filters", sample, async ({ page, which, stage }) =>
   await count(page.locator(".asset-graph-node"), 2);
   await button("卡片视图").click();
   await count(cards, 2);
+  assert.equal(await page.locator(".asset-card-grid article").count(), 2);
   stage("viewport");
   await page.setViewportSize({ width: 390, height: 844 });
   await page.screenshot({ path: "screenshots/" + which + "-asset-filters-mobile.png" });

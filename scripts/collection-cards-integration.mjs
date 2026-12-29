@@ -5,7 +5,7 @@ import { checkedUrl } from "./browser-guard.mjs";
 
 // 独立浏览器 context 只注入合成邮箱与凭据元数据，不接入桌面桥接或真实账号。
 const origin = new URL(checkedUrl(process.env.NANPAD_QA_URL ?? "http://127.0.0.1:8080/")).origin;
-const output = "release/screenshots/collection-cards";
+const output = "screenshots/collection-folders";
 await mkdir(output, { recursive: true });
 const browser = await chromium.launch({
   headless: true,
@@ -200,6 +200,17 @@ try {
     const region = page.getByRole("region", { name: config.region, exact: true });
     await region.waitFor();
     assert.equal(await region.locator(".collection-card").count(), 5);
+    assert.ok(
+      await region
+        .locator(".collection-card")
+        .evaluateAll((nodes) =>
+          nodes.every(
+            (node) =>
+              getComputedStyle(node).boxShadow === "none" &&
+              node.getBoundingClientRect().height <= 90,
+          ),
+        ),
+    );
     const firstCard = region.locator(".collection-card").filter({
       has: page.getByRole("button", { name: `${config.open} ${config.first}`, exact: true }),
     });
@@ -210,7 +221,7 @@ try {
       .click();
     await region.getByText(config.member, { exact: true }).waitFor();
     await region.getByRole("button", { name: config.back, exact: true }).click();
-    checks.push(`${config.region}：卡片打开正确分组并显示成员，返回后恢复卡片`);
+    checks.push(`${config.region}：打开分组并显示成员，返回后恢复列表`);
 
     await region
       .getByRole("button", { name: `${config.edit} ${config.first}`, exact: true })
@@ -252,7 +263,7 @@ try {
     );
     assert.equal(persisted.name, config.renamed);
     assert.equal(persisted.color, config.colorClass);
-    checks.push(`${config.region}：卡片直接编辑名称和颜色，状态与独立浏览器存储一致`);
+    checks.push(`${config.region}：在列表中编辑名称和颜色，状态与独立浏览器存储一致`);
 
     const emptyCard = region.locator(".collection-card").filter({
       has: page.getByRole("button", { name: `${config.open} ${config.empty}`, exact: true }),
@@ -322,7 +333,7 @@ try {
     );
     await page.getByRole("button", { name: "关闭", exact: true }).click();
     checks.push(
-      `${config.region}：1280/390px 浅深主题、长名称卡片、打开长名称分组与手机编辑无溢出`,
+      `${config.region}：1280/390px 浅深主题、长名称分组行、打开长名称分组与手机编辑无溢出`,
     );
     await page.setViewportSize({ width: 1280, height: 850 });
   }

@@ -48,7 +48,7 @@ function useViewCollection(): Array<Partial<Taggable>> {
     // neither has a single collection for the strip to count.
     case "overview":
     case "tags":
-      return hydrated && layout !== "cards"
+      return hydrated && (layout === "graph" || layout === "table")
         ? [...servers, ...domains, ...mailboxes, ...aiAssets, ...secrets, ...certs, ...services]
         : [];
     case "agent":
@@ -117,7 +117,7 @@ function TagPicker({ items, canGroup }: { items: Array<Partial<Taggable>>; canGr
   const layout = useSettings((s) => s.assetLayout);
   const [tagQuery, setTagQuery] = useState("");
   const tagQueryId = useId();
-  const showGrouping = canGroup && layout === "cards";
+  const showGrouping = canGroup && (layout === "cards" || layout === "list");
   const counts = useMemo(() => tagCounts(items), [items]);
   const matching = useMemo(() => new Set(counts.map((item) => item.tag)), [counts]);
   const needle = tagQuery.trim().toLocaleLowerCase();

@@ -213,7 +213,7 @@ export function PhoneWorkspace() {
       )}
 
       {shown.length === 0 ? (
-        <div className="rounded-xl border border-line bg-card px-5 py-10 text-center">
+        <div className="border-t border-line px-5 py-10 text-center">
           <Phone className="mx-auto size-8 text-muted" />
           <h3 className="mt-3 text-body font-semibold">
             {records.length ? t("没有匹配的号码") : t("还没有保存号码")}
@@ -230,13 +230,9 @@ export function PhoneWorkspace() {
           )}
         </div>
       ) : (
-        <div ref={list} className="scroll-mt-20 space-y-3">
+        <div ref={list} className="scroll-mt-20 divide-y divide-line border-y border-line">
           {page.items.map((record) => (
-            <article
-              key={record.id}
-              data-phone-id={record.id}
-              className="min-w-0 rounded-xl border border-line bg-card p-4"
-            >
+            <article key={record.id} data-phone-id={record.id} className="min-w-0 py-4">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="min-w-0 flex-1 basis-52">
                   <div className="flex flex-wrap items-center gap-2">

@@ -1,4 +1,5 @@
 import "./asset-card.css";
+import { copyWithFeedback } from "@/lib/copy-with-feedback";
 import { hostBridge } from "@/lib/web-bridge";
 import {
   hasServerMetrics,
@@ -268,7 +269,7 @@ export function ServerCard({ data, compact = true }: { data: ServerT; compact?: 
 }
 
 /** 每台主机的「自动采集」开关：本机连不上（没有代理、内网机器）时关掉，不再探测也不再告警。 */
-function CollectSwitch({ server }: { server: ServerT }) {
+export function CollectSwitch({ server }: { server: ServerT }) {
   if (!hostBridge() || server.sshConfigured === false) return null;
   const on = !isCollectionPaused(server);
   return (
@@ -726,14 +727,6 @@ export function CertCard({ data, compact = true }: { data: Certificate; compact?
   );
 }
 
-async function copyWithFeedback(text: string) {
-  try {
-    await copyText(text);
-    toast(t("已复制到剪贴板"));
-  } catch {
-    toast.error(t("复制失败，请手动复制"));
-  }
-}
 function CopyBtn({ text, label }: { text: string; label: string }) {
   return (
     <button

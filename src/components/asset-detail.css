@@ -28,16 +28,25 @@
   animation: none;
 }
 
-.asset-detail .detail-block {
-  border-radius: 14px;
-}
-
-.asset-detail .detail-summary::before {
-  content: none;
-}
-
 .asset-detail .detail-summary .asset-card-detail {
-  padding: 20px;
+  padding: 16px 0;
+}
+.asset-detail .detail-layout {
+  gap: clamp(18px, 3cqi, 48px);
+}
+.asset-detail .detail-block .detail-section {
+  padding-inline: 0;
+}
+.asset-detail .detail-context {
+  border-inline-start: 1px solid var(--color-line);
+  padding-inline-start: clamp(16px, 2cqi, 32px);
+}
+@container (max-width:879px) {
+  .asset-detail .detail-context {
+    padding-inline-start: 0;
+    border-inline-start: 0;
+    border-block-start: 1px solid var(--color-line);
+  }
 }
 
 .asset-detail .detail-summary .asset-card-detail > header {
@@ -78,9 +87,8 @@
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 8px 12px;
-  padding: 16px 20px 14px;
+  padding: 12px 0;
   border-bottom: 1px solid var(--color-line);
-  background: var(--color-surface-subtle, var(--color-card));
 }
 
 .asset-detail .detail-tab-header .detail-tab-asset-name {
@@ -103,7 +111,7 @@
 .asset-detail .detail-functional > section:not(.integration-bound),
 .asset-detail .detail-credentials > section {
   border-top: 0;
-  padding: 18px 20px;
+  padding: 18px 0;
 }
 
 .asset-detail .detail-credentials {
@@ -115,7 +123,7 @@
 }
 
 .asset-detail .detail-context > section {
-  padding: 14px 16px;
+  padding: 16px 4px;
 }
 
 .detail-section-heading {
@@ -205,6 +213,6 @@
   }
 
   .asset-detail .detail-summary .asset-card-detail {
-    padding: 16px;
+    padding: 12px 0;
   }
 }

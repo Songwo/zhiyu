@@ -106,7 +106,7 @@ try {
   await page.getByRole("button", { name: "恢复默认" }).click();
   await save.click();
   await ops.waitFor();
-  await ops.locator(".insight-list button").first().click();
+  await ops.locator(".reading-grid .reading-open").first().click();
   await page.locator('[data-workspace-view="detail"]').waitFor();
   await page.keyboard.press("Alt+ArrowLeft");
   await ops.waitFor();
@@ -125,7 +125,7 @@ try {
   assert.equal(await query.inputValue(), "PRODUCTION ns2");
   await page.getByRole("combobox", { name: "按到期时间筛选" }).click();
   await page.getByRole("option", { name: "30 天内", exact: true }).click();
-  const card = page.locator(".asset-card-grid article");
+  const card = page.locator(".asset-lines article");
   await card.first().waitFor();
   assert.equal(await card.count(), 1);
   assert.match(await card.innerText(), /api\.starbridge\.example/);

@@ -79,14 +79,15 @@ async function checkAttention(page, which, stage) {
 await runIsolatedWorkspaces("large", largeWorkspace, async ({ page, which, stage }) => {
   const button = (name) => page.getByRole("button", { name, exact: true });
   const nav = (name) => page.locator(".web-nav").getByRole("button", { name }).click();
-  const cards = page.locator(".asset-card-grid article");
+  const cards = page.locator(".asset-lines article");
   const query = page.getByRole("textbox", { name: "筛选当前列表" });
   const summary = page.getByRole("region", { name: "运维中心" });
   const search = summary.getByRole("searchbox");
   stage("5000 条运维记录");
   await search.fill("qa east");
   await summary.getByText("共 2500 项", { exact: true }).waitFor();
-  await summary.getByRole("button", { name: "异常优先" }).click();
+  await summary.getByRole("combobox", { name: "运维排序" }).click();
+  await page.getByRole("option", { name: "异常优先" }).click();
   await search.fill("edge-4999");
   await summary.getByText("共 1 项", { exact: true }).waitFor();
   await summary.getByTitle("edge-4999.example.test", { exact: true }).waitFor();

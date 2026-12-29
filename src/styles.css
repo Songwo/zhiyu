@@ -3873,7 +3873,7 @@ p {
 }
 
 /* ==========================================================================
-   外壳 v2：灰色窗口底 + 透明侧栏 + 圆角白色主面板。
+   侧栏、标题和工作区共用页面底色，以分隔线区分导航层级。
    放在文件末尾，覆盖前面同名的旧规则。
    ========================================================================== */
 
@@ -3888,16 +3888,7 @@ p {
 }
 @media (min-width: 768px) {
   .app-main {
-    padding: 8px 8px 8px 0;
-  }
-  .app-panel {
-    border-radius: var(--radius-xl);
-    box-shadow:
-      0 0 0 1px var(--color-line-strong),
-      0 1px 3px rgba(20, 20, 18, 0.04);
-  }
-  :root[data-theme="dark"] .app-panel {
-    box-shadow: 0 0 0 1px var(--color-line-strong);
+    border-inline-start: 1px solid var(--color-line);
   }
 }
 
@@ -3905,9 +3896,9 @@ p {
 .app-titlebar {
   height: 56px;
   gap: 12px;
-  padding: 0 10px 0 12px;
+  padding: 0 14px 0 16px;
   border-bottom: 1px solid var(--color-line);
-  background: var(--color-card);
+  background: var(--color-canvas);
 }
 .titlebar-crumbs {
   display: flex;
@@ -4005,7 +3996,7 @@ p {
   align-items: center;
   gap: 10px;
   padding: 0 22px;
-  margin-top: 8px;
+  margin-top: 0;
 }
 :root[data-platform="darwin"] .sidebar-brand {
   padding-left: 84px;
@@ -4031,9 +4022,8 @@ p {
   align-items: center;
   gap: 10px;
   padding: 0 10px 0 12px;
-  border-radius: 12px;
-  background: var(--color-card);
-  box-shadow: var(--shadow-raised);
+  border-radius: var(--radius-sm);
+  background: transparent;
   color: var(--color-ink);
   font-size: 14px;
   font-weight: 500;
@@ -4044,7 +4034,7 @@ p {
     padding var(--dur-slow) var(--ease-out-soft);
 }
 .sidebar-create-button:hover {
-  box-shadow: var(--shadow-card-hover);
+  background: var(--color-selected);
 }
 .sidebar-create-button:active {
   transform: scale(0.98);
@@ -4828,7 +4818,7 @@ p {
   font-size: 14px;
 }
 .sidebar-create {
-  padding: 4px 12px 10px;
+  padding: 6px 12px 8px;
 }
 .sidebar-create-button {
   height: 36px;
@@ -5319,18 +5309,6 @@ p {
   opacity: 1;
   transform: none;
 }
-.attention-row {
-  min-height: 46px;
-  background: var(--color-surface);
-}
-.attention-row:hover {
-  background: var(--color-selected);
-}
-.attention-row .row-button-arrow {
-  opacity: 0.6;
-  transform: none;
-}
-
 /* 常用操作：四块轻卡片，悬停浮起并加深阴影。 */
 .quick-grid {
   display: grid;
@@ -5838,14 +5816,13 @@ p {
   gap: 16px;
 }
 
-/* 每一块内容是一张白卡：浅环 + 柔和投影，内部不再画分隔线。 */
+/* 详情各节延续列表阅读顺序，编辑弹层单独浮起。 */
 .detail-block {
   min-width: 0;
   overflow: hidden;
-  border-radius: 18px;
-  background: var(--color-card);
-  box-shadow: var(--shadow-card);
-  animation: stagger-in 560ms var(--ease-out-soft) both;
+}
+.detail-column > .detail-block:not(:first-child):not(:empty) {
+  border-top: 1px solid var(--color-line);
 }
 .detail-block:empty {
   display: none;
@@ -5863,55 +5840,8 @@ p {
 .detail-block .detail-section {
   padding: 18px 20px;
 }
-.detail-column:nth-child(1) > .detail-block:nth-child(2) {
-  animation-delay: 70ms;
-}
-.detail-column:nth-child(2) > .detail-block:nth-child(1) {
-  animation-delay: 110ms;
-}
-.detail-column:nth-child(2) > .detail-block:nth-child(2) {
-  animation-delay: 170ms;
-}
-.detail-column:nth-child(2) > .detail-block:nth-child(n + 3) {
-  animation-delay: 230ms;
-}
-
-/* 资产本身是页面的头：顶部一抹景深渐变，名称放大成页面标题。 */
-.detail-summary {
-  position: relative;
-  isolation: isolate;
-}
-.detail-summary::before {
-  content: "";
-  position: absolute;
-  inset: 0 0 auto;
-  z-index: -1;
-  height: 200px;
-  background: linear-gradient(158deg, #eaf3ee 0%, #efedf7 55%, transparent 100%);
-  mask-image: linear-gradient(to bottom, #000 30%, transparent);
-  pointer-events: none;
-}
-.asset-detail[data-kind="ai"] .detail-summary::before,
-.asset-detail[data-kind="secret"] .detail-summary::before {
-  background: linear-gradient(158deg, #eeecf8 0%, #f3eff5 55%, transparent 100%);
-}
-.asset-detail[data-kind="domain"] .detail-summary::before,
-.asset-detail[data-kind="cert"] .detail-summary::before {
-  background: linear-gradient(158deg, #f6f1e7 0%, #f1f0ec 55%, transparent 100%);
-}
-:root[data-theme="dark"] .detail-summary::before {
-  background: linear-gradient(158deg, #1b2620 0%, #211f2b 55%, transparent 100%);
-}
-:root[data-theme="dark"] .asset-detail[data-kind="ai"] .detail-summary::before,
-:root[data-theme="dark"] .asset-detail[data-kind="secret"] .detail-summary::before {
-  background: linear-gradient(158deg, #221f2e 0%, #1f1d26 55%, transparent 100%);
-}
-:root[data-theme="dark"] .asset-detail[data-kind="domain"] .detail-summary::before,
-:root[data-theme="dark"] .asset-detail[data-kind="cert"] .detail-summary::before {
-  background: linear-gradient(158deg, #29251c 0%, #21201c 55%, transparent 100%);
-}
 .detail-summary .asset-card-detail {
-  padding: 28px 28px 24px;
+  padding: 20px 0;
   background: transparent;
 }
 .detail-summary .asset-card-detail > header {
@@ -5979,9 +5909,7 @@ p {
   }
 }
 
-/* ==========================================================================
-   表格视图 v3：表格是一张白卡，行悬停是左右对称的圆角浅底，不再用整宽硬线。
-   ========================================================================== */
+/* 表格保持列标题吸顶，使用与列表一致的细分隔线。 */
 .asset-list-toolbar {
   border-bottom-color: transparent;
 }
@@ -5990,11 +5918,11 @@ p {
   padding-inline: 4px;
 }
 .asset-table-scroll {
-  padding: 6px 8px;
-  border-block: 0;
-  border-radius: 18px;
-  background: var(--color-card);
-  box-shadow: var(--shadow-card);
+  padding: 6px 0;
+  border: 0;
+  border-radius: 0;
+  background: var(--color-canvas);
+  box-shadow: none;
 }
 .asset-table {
   border-collapse: separate;

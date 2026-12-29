@@ -18,7 +18,7 @@ import {
   PagePlaceholder,
 } from "./workspace-pages";
 import { Suspense, useId, useState, type ReactNode } from "react";
-import { SlidersHorizontal, X, LayoutGrid, Table2, Network, Plus } from "lucide-react";
+import { SlidersHorizontal, X, LayoutGrid, Table2, Network, Plus, List } from "lucide-react";
 import { IntegrationsEntry } from "./integrations/entry";
 import { AssetTypeManagerButton } from "./asset-type-manager";
 import { Overview } from "./overview";
@@ -27,6 +27,7 @@ import { AssetOrganizer } from "./asset-organizer";
 import { SavedFilterMenu, SavedFilterStrip } from "./saved-filter-menu";
 import { supportsSavedFilters } from "@/lib/saved-filters";
 import { useSettings } from "@/lib/settings";
+import { ListOrder } from "./list-order";
 import { TagFilter } from "./tag-bar";
 import { RefreshAllButton } from "./refresh-button";
 import { Button } from "./ui/button";
@@ -35,7 +36,12 @@ import { WorkspaceControls, WorkspaceHeader, WorkspaceSearch } from "./ui/worksp
 import { type ProbeKind } from "@/lib/probes";
 import { useAttention } from "@/lib/use-attention";
 import { emptyAssetFilters, useAppStore } from "@/lib/store";
-import { AssetListingContext, useListingData, useMatchedCount } from "@/lib/use-asset-listing";
+import {
+  AssetListingContext,
+  useAssetListing,
+  useListingData,
+  useMatchedCount,
+} from "@/lib/use-asset-listing";
 import { VIEW_ASSET_KIND, type AssetExpiry } from "@/lib/asset-view";
 import { tagIndex } from "@/lib/tags";
 import type { ViewId } from "@/lib/types";
@@ -64,6 +70,7 @@ export function AssetListingScope({
     return children;
   return (
     <ListingProvider
+      key={view}
       graph={view === "relations" || (graph && view !== "terminal" && view !== "vault")}
     >
       {children}
@@ -109,7 +116,7 @@ function ViewBody() {
   if (
     hydrated &&
     ["servers", "services", "domains", "ai", "certs", "tags"].includes(view) &&
-    layout !== "cards"
+    (layout === "table" || layout === "graph")
   )
     return <AssetWorkspace />;
   switch (view) {
@@ -264,6 +271,19 @@ function PageMeta({ view }: { view: ViewId }) {
   );
 }
 
+function ListOrderMenu() {
+  const listing = useAssetListing();
+  return (
+    <ListOrder
+      className="asset-order"
+      label={t("列表排序")}
+      server={listing.kind === "server"}
+      value={listing.order}
+      onChange={listing.setOrder}
+    />
+  );
+}
+
 function ListHeader({ view }: { view: ViewId }) {
   const filter = useAppStore((s) => s.filter);
   const setFilter = useAppStore((s) => s.setFilter);
@@ -280,7 +300,7 @@ function ListHeader({ view }: { view: ViewId }) {
   const setLayout = useSettings((s) => s.setAssetLayout);
   const hydrated = useAppStore((s) => s.hydrated);
   const pending = useAttention()[BADGE_KEY[view]];
-  const shownLayout = hydrated ? layout : "cards";
+  const shownLayout = hydrated && !(view === "tags" && layout === "list") ? layout : "cards";
   const collection = view === "mail" || view === "vault";
   const canGroup = !collection && view !== "tags";
   const filtered =
@@ -297,7 +317,8 @@ function ListHeader({ view }: { view: ViewId }) {
           <>
             <WorkspaceSearch
               label={t("筛选当前列表")}
-              placeholder={collection ? t("筛选当前列表") : t("搜索当前列表，空格分词")}
+              placeholder={t("筛选当前列表")}
+              hint={collection ? undefined : t("搜索当前列表，空格分词")}
               value={query}
               onChange={setQuery}
             />
@@ -373,12 +394,16 @@ function ListHeader({ view }: { view: ViewId }) {
         }
         actions={
           <>
+            {supportsSavedFilters(view) && shownLayout === "list" && <ListOrderMenu />}
             {supportsSavedFilters(view) && <SavedFilterMenu view={view} />}
             <RefreshAllButton kind={PROBE_KIND[view]} />
             {!collection && (
               <div className="segmented segmented-icons" role="group" aria-label={t("显示方式")}>
                 {(
                   [
+                    ...(supportsSavedFilters(view)
+                      ? [{ mode: "list", label: "列表视图", Icon: List } as const]
+                      : []),
                     { mode: "cards", label: "卡片视图", Icon: LayoutGrid },
                     { mode: "table", label: "表格视图", Icon: Table2 },
                     { mode: "graph", label: "关系图", Icon: Network },
@@ -394,6 +419,15 @@ function ListHeader({ view }: { view: ViewId }) {
                     className="segmented-item"
                   >
                     <Icon aria-hidden="true" />
+                    <span className="asset-view-caption" aria-hidden="true">
+                      {mode === "list"
+                        ? t("列表")
+                        : mode === "cards"
+                          ? t("卡片")
+                          : mode === "table"
+                            ? t("表格")
+                            : t("图谱")}
+                    </span>
                   </button>
                 ))}
               </div>

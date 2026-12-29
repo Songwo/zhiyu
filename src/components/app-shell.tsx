@@ -217,6 +217,32 @@ function WorkspaceShell({ languageFailed }: { languageFailed: boolean }) {
   }, []);
   // 资产详情和系统设置页都占据主内容区，列表只隐藏不卸载。
   const detailOpen = useAppStore((s) => Boolean(s.expanded) || s.settingsPage);
+  // 详情组件按需下载。由常驻的工作区处理返回，首个加载帧也能取消。
+  useLayoutEffect(() => {
+    if (!expanded || settingsPage) return;
+    const back = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || e.defaultPrevented || e.isComposing || e.repeat) return;
+      const state = useAppStore.getState();
+      if (
+        !state.expanded ||
+        state.settingsPage ||
+        state.commandOpen ||
+        state.composerOpen ||
+        state.createPickerOpen ||
+        state.settingsOpen ||
+        state.mobileNav ||
+        state.navigationDirectory ||
+        useVault.getState().prompt ||
+        document.querySelector(
+          '[role="dialog"],[role="alertdialog"],[role="menu"],[role="listbox"],dialog[open]',
+        )
+      )
+        return;
+      state.setExpanded(null);
+    };
+    window.addEventListener("keydown", back);
+    return () => window.removeEventListener("keydown", back);
+  }, [expanded, settingsPage]);
   const workspaceScroll = useRef<HTMLDivElement>(null);
   const listScroll = useRef(0);
   const listFocus = useRef<HTMLElement | null>(null);
@@ -278,7 +304,10 @@ function WorkspaceShell({ languageFailed }: { languageFailed: boolean }) {
   const hydrated = useAppStore((s) => s.hydrated);
   const assetLayout = useSettings((s) => s.assetLayout);
   const wideWorkspace =
-    (hydrated && assetLayout !== "cards" && view !== "agent" && view !== "terminal") ||
+    (hydrated &&
+      (assetLayout === "table" || assetLayout === "graph") &&
+      view !== "agent" &&
+      view !== "terminal") ||
     view === "docs" ||
     view === "usage" ||
     view === "nodes" ||
@@ -472,7 +501,7 @@ function WorkspaceShell({ languageFailed }: { languageFailed: boolean }) {
       <Sidebar collapsible className="hidden md:flex" />
       <MobileDrawer />
 
-      {/* 主面板：灰色窗口底上的圆角白卡，标题栏与页面都在卡内。 */}
+      {/* 固定标题栏，页面内容在独立的工作区内滚动。 */}
       <div className="app-main flex min-w-0 flex-1 flex-col">
         <div className="app-panel flex min-h-0 flex-1 flex-col">
           <TitleBar />

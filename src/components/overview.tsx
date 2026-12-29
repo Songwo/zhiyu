@@ -1,67 +1,75 @@
-import { useRenewalModel } from "@/lib/renewal-context";
-import { AttentionButton } from "./attention-list";
-import { KIND_ICON } from "./asset-icons";
-import { pageIntent } from "./page-intent";
-import "./overview.css";
-import { useDashboardLayout } from "./dashboard-layout";
-import { OperationsCenter } from "./operations-center";
-import { ForecastPanel } from "./forecast-panel";
-import { operationalStatus } from "@/lib/ops-health";
-
+import { lazy, Suspense, useEffect, useId, useMemo, useState } from "react";
+import { ArrowRight, Bell, ChevronDown, CircleCheck, Plus, Sparkles } from "lucide-react";
 import { combinedInCny } from "../../electron/services/renewals.mjs";
 import { formatMoney } from "@/lib/billing";
-import { useSettings } from "@/lib/settings";
-import { lazy, Suspense, useMemo } from "react";
-import {
-  Plus,
-  ArrowRight,
-  ListChecks,
-  Server,
-  Globe,
-  Radio,
-  CalendarClock,
-  CircleCheck,
-  Sparkles,
-  type LucideIcon,
-} from "lucide-react";
-import { useAppStore } from "@/lib/store";
-import { useAttention } from "@/lib/use-attention";
-import { t } from "@/lib/i18n";
-import type { ViewId } from "@/lib/types";
-import { ActivityJournal } from "./activity-journal";
-import { QuickStart, UpcomingRenewals } from "./overview-guides";
-import { Button } from "./ui/button";
-import { PageSection } from "./ui/page";
 import { createAsset } from "@/lib/create-asset";
+import { intlLocale, t } from "@/lib/i18n";
+import { useRenewalModel } from "@/lib/renewal-context";
+import { hostSummary } from "@/lib/server-line";
+import { useSettings } from "@/lib/settings";
+import { useAppStore } from "@/lib/store";
+import type { ViewId } from "@/lib/types";
+import { useAttention } from "@/lib/use-attention";
 import { isWeb } from "@/lib/web";
+import { ActivityJournal } from "./activity-journal";
+import { AttentionButton } from "./attention-list";
+import { useDashboardLayout } from "./dashboard-layout";
+import { ForecastPanel } from "./forecast-panel";
+import { OperationsCenter } from "./operations-center";
+import { QuickStart, UpcomingRenewals } from "./overview-guides";
+import { pageIntent } from "./page-intent";
+import { Button } from "./ui/button";
 import { PageHelp } from "./ui/page-help";
+import "./overview.css";
 
 const HostPulse = lazy(() =>
   import("./host-monitor").then((module) => ({ default: module.HostPulse })),
 );
 
-export function Overview() {
+// Only the clock ticks. Never render a server-local time into the initial document.
+function OverviewClock() {
+  const [now, setNow] = useState<Date | null>(null);
+  useEffect(() => {
+    let timer: number;
+    function tick() {
+      clearTimeout(timer);
+      const value = new Date();
+      setNow(value);
+      if (document.hidden) return;
+      timer = window.setTimeout(tick, 1000 - value.getMilliseconds());
+    }
+    tick();
+    document.addEventListener("visibilitychange", tick);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener("visibilitychange", tick);
+    };
+  }, []);
+  const locale = intlLocale();
+  const clock = useMemo(
+    () =>
+      new Intl.DateTimeFormat(locale, {
+        hour: "2-digit",
+        minute: "2-digit",
+        second: "2-digit",
+        hourCycle: "h23",
+      }),
+    [locale],
+  );
+  return (
+    <time className="overview-clock" dateTime={now?.toISOString()}>
+      {now ? clock.format(now) : "–:–:–"}
+    </time>
+  );
+}
+
+function SummaryLine() {
   const model = useRenewalModel();
-  const costs = model.snapshot;
+  const { servers, domains } = model.snapshot;
   const usdToCny = useSettings((s) => s.usdToCny);
   const counts = useAttention();
-  const otherCount = useAppStore(
-    (s) => s.mailboxes.length + s.secrets.length + s.phoneNumbers.length,
-  );
   const setView = useAppStore((s) => s.setView);
-  const { servers, domains } = costs;
-  const serverStats = useMemo(() => {
-    let healthy = 0,
-      pending = 0,
-      nodes = 0;
-    for (const server of servers) {
-      const status = operationalStatus(server);
-      if (status === "online") healthy++;
-      if (status === "pending" || status === "paused") pending++;
-      nodes += server.nodes?.length ?? 0;
-    }
-    return { healthy, pending, nodes };
-  }, [servers]);
+  const hosts = useMemo(() => hostSummary(servers), [servers]);
   const spend = useMemo(() => {
     const summary = model.summary();
     const combined = combinedInCny(summary, usdToCny);
@@ -69,171 +77,191 @@ export function Overview() {
       .filter((currency) => summary.byCurrency[currency].count > 0)
       .map((currency) => formatMoney(summary.byCurrency[currency].monthly, currency));
     return {
-      value:
-        combined && parts.length > 1 ? formatMoney(combined.monthly, "CNY") : parts.join(" + "),
+      parts: combined && parts.length > 1 ? [formatMoney(combined.monthly, "CNY")] : parts,
       due: model.due().length,
     };
   }, [model, usdToCny]);
-  const stats: {
-    label: string;
-    value: number | string;
-    detail: string;
-    icon: LucideIcon;
-    view: ViewId;
-  }[] = [
+  const connectionInfo = [
+    t("{0} 在线", hosts.online),
+    hosts.offline && t("{0} 离线", hosts.offline),
+    hosts.paused && t("{0} 暂停", hosts.paused),
+    hosts.pending && t("{0} 未采集", hosts.pending),
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  const fields = [
+    { label: t("服务器"), value: servers.length, detail: connectionInfo, view: "servers" },
     {
-      label: "服务器",
-      value: servers.length,
-      detail: serverStats.pending
-        ? t("正常 {0} · 未采集/暂停 {1}", serverStats.healthy, serverStats.pending)
-        : t("{0} 台状态正常", serverStats.healthy),
-      icon: Server,
-      view: "servers",
-    },
-    {
-      label: "域名",
+      label: t("域名"),
       value: domains.length,
-      detail: t("{0} 项需要留意", counts.domains),
-      icon: Globe,
+      detail: counts.domains ? t("{0} 项需要留意", counts.domains) : t("查看域名"),
       view: "domains",
     },
     {
-      label: "自建节点",
-      value: serverStats.nodes,
-      detail: serverStats.nodes ? t("查看节点配置") : t("尚未添加节点"),
-      icon: Radio,
+      label: t("自建节点"),
+      value: hosts.nodes,
+      detail: hosts.nodes ? t("查看节点配置") : t("尚未添加节点"),
       view: "nodes",
     },
     {
-      label: "每月支出",
-      value: spend.value || t("未填写费用"),
+      label: t("每月支出"),
+      value: spend.parts.length
+        ? spend.parts.map((part, i) => (
+            <span key={part}>
+              {i > 0 && <small> + </small>}
+              {part}
+            </span>
+          ))
+        : t("未填写费用"),
       detail: t("30 天内 {0} 项到期", spend.due),
-      icon: CalendarClock,
       view: "renewals",
     },
-  ];
-  const attention = (
-    [
-      ["servers", "服务器", counts.servers, KIND_ICON.server],
-      ["services", "服务资产", counts.services, KIND_ICON.service],
-      ["phones", "号码台账", counts.phones, KIND_ICON.phone],
-      ["domains", "域名", counts.domains, KIND_ICON.domain],
-      ["mail", "邮箱", counts.mail, KIND_ICON.mail],
-      ["ai", "AI 订阅", counts.ai, KIND_ICON.ai],
-      ["vault", "密钥库", counts.vault, KIND_ICON.secret],
-      ["certs", "安全证书", counts.certs, KIND_ICON.cert],
-    ] as const
-  ).filter(([, , count]) => count > 0);
-  const assetTotal =
-    servers.length +
-    domains.length +
-    (costs.services?.length ?? 0) +
-    costs.aiAssets.length +
-    costs.certs.length +
-    otherCount;
-  const statStrip = (
-    <section className="stat-strip overview-summary-line" aria-label={t("资产摘要")}>
-      {stats.map(({ label, value, detail, icon: Icon, view }) => (
+  ] as const;
+  return (
+    <section className="overview-summary-line" aria-label={t("资产摘要")}>
+      {fields.map(({ label, value, detail, view }) => (
         <button
           type="button"
           key={view}
-          className="hero-stat"
+          data-stat={view}
           {...pageIntent(view)}
           onClick={() => setView(view)}
         >
-          <span className="hero-stat-label">
-            <Icon aria-hidden="true" />
-            {t(label)}
-          </span>
-          <strong className="hero-stat-value">{value}</strong>
-          <span className="hero-stat-detail">{detail}</span>
+          <span className="summary-label">{label}</span>
+          <strong>
+            {value}
+            {view === "servers" && servers.length > 0 && (
+              <span aria-hidden="true" className="summary-online">
+                {t("{0} 在线", hosts.online)}
+              </span>
+            )}
+          </strong>
+          <span className="summary-detail">{detail}</span>
         </button>
       ))}
+      <img
+        src="./brand/overview-reader.webp"
+        className="overview-reader"
+        alt=""
+        width="78"
+        height="132"
+        draggable="false"
+      />
     </section>
   );
-  const attentionSection = attention.length ? (
-    <PageSection
-      title={
+}
+
+function AttentionLine() {
+  const [expanded, setExpanded] = useState(false);
+  const categoriesId = useId();
+  const counts = useAttention();
+  const groups = (
+    [
+      ["servers", "服务器", counts.servers],
+      ["services", "服务资产", counts.services],
+      ["phones", "号码台账", counts.phones],
+      ["domains", "域名", counts.domains],
+      ["mail", "邮箱", counts.mail],
+      ["ai", "AI 订阅", counts.ai],
+      ["vault", "密钥库", counts.vault],
+      ["certs", "安全证书", counts.certs],
+    ] as const
+  ).filter(([, , count]) => count > 0);
+  function show(view: ViewId) {
+    const state = useAppStore.getState();
+    if (view === "phones") state.openPhones({ attention: true });
+    else {
+      state.setView(view);
+      state.setFilter("attention");
+    }
+  }
+  return (
+    <section className="overview-attention" aria-label={t("待处理事项")}>
+      {!groups.length ? (
+        <span className="attention-clear">
+          <CircleCheck aria-hidden="true" />
+          {t("暂无待处理事项")}
+        </span>
+      ) : (
         <>
-          <ListChecks aria-hidden="true" />
-          {t("待处理事项")}
+          <h2>
+            <AttentionButton>
+              <Bell aria-hidden="true" />
+              {t("待处理事项")} <b>{counts.total}</b>
+              <ArrowRight aria-hidden="true" />
+            </AttentionButton>
+          </h2>
+          <button
+            type="button"
+            className="attention-toggle"
+            aria-controls={categoriesId}
+            aria-expanded={expanded}
+            onClick={() => setExpanded((value) => !value)}
+          >
+            {t("按分类")} <ChevronDown aria-hidden="true" />
+          </button>
+          <div id={categoriesId} className="overview-categories" data-open={expanded}>
+            {groups.map(([view, label, count]) => (
+              <button
+                type="button"
+                key={view}
+                className="attention-row"
+                {...pageIntent(view)}
+                onClick={() => show(view)}
+              >
+                <span>
+                  {t(label)}
+                  <span className="sr-only"> · {t("{0} 项需要留意", count)}</span>
+                </span>
+                <b aria-hidden="true">{count}</b>
+              </button>
+            ))}
+          </div>
+          <button
+            type="button"
+            className="overview-assist"
+            aria-label={t("让 AI 逐项分析")}
+            onClick={() =>
+              useAppStore
+                .getState()
+                .askAgent(
+                  t(
+                    "逐项分析需要留意的 {0} 项资产：原因、会影响哪些关联资产、下一步怎么处理。请引用依据。",
+                    counts.total,
+                  ),
+                )
+            }
+          >
+            <Sparkles aria-hidden="true" />
+            <span>{t("让 AI 逐项分析")}</span>
+          </button>
         </>
-      }
-      aria-label={t("待处理事项")}
-      className="overview-attention"
-      action={
-        <button
-          type="button"
-          className="section-link overview-assist"
-          onClick={() =>
-            useAppStore
-              .getState()
-              .askAgent(
-                t(
-                  "逐项分析需要留意的 {0} 项资产：原因、会影响哪些关联资产、下一步怎么处理。请引用依据。",
-                  counts.total,
-                ),
-              )
-          }
-        >
-          <Sparkles aria-hidden="true" />
-          {t("让 AI 逐项分析")}
-        </button>
-      }
-    >
-      <div className="overview-breakdown">
-        <AttentionButton>
-          <span className="overview-dial" aria-hidden="true">
-            <svg viewBox="0 0 100 100" fill="none">
-              <circle cx="50" cy="50" r="45" stroke="var(--color-surface-subtle)" strokeWidth="7" />
-              <circle
-                cx="50"
-                cy="50"
-                r="45"
-                stroke="var(--attention-tone)"
-                strokeWidth="7"
-                strokeLinecap="round"
-                pathLength="100"
-                strokeDasharray={`${(100 * counts.total) / assetTotal} 100`}
-                transform="rotate(-90 50 50)"
-              />
-            </svg>
-            <strong data-long={counts.total > 999}>{counts.total}</strong>
-            <span>{t("待处理")}</span>
-          </span>
-          <span>
-            {t("查看全部")}
-            <ArrowRight aria-hidden="true" />
-          </span>
-        </AttentionButton>
-        <div className="overview-categories">
-          {attention.map(([view, label, count, Icon]) => (
-            <button
-              type="button"
-              key={view}
-              className="attention-row"
-              {...pageIntent(view)}
-              onClick={() => {
-                if (view === "phones") useAppStore.getState().openPhones({ attention: true });
-                else {
-                  setView(view);
-                  useAppStore.getState().setFilter("attention");
-                }
-              }}
-            >
-              <Icon aria-hidden="true" />
-              <span>
-                {t(label)}
-                <span className="sr-only"> · {t("{0} 项需要留意", count)}</span>
-              </span>
-              <strong aria-hidden="true">{count}</strong>
-            </button>
-          ))}
-        </div>
-      </div>
-    </PageSection>
-  ) : null;
+      )}
+    </section>
+  );
+}
+
+export function Overview() {
   const { panels, control } = useDashboardLayout();
+  const counts = useAttention();
+  const assetTotal = useAppStore(
+    (s) =>
+      s.servers.length +
+      s.domains.length +
+      s.services.length +
+      s.aiAssets.length +
+      s.certs.length +
+      s.mailboxes.length +
+      s.secrets.length +
+      s.phoneNumbers.length,
+  );
+  const web = isWeb();
+  const headline = assetTotal
+    ? counts.total
+      ? t("{0} 项资产，{1} 项需要留意", assetTotal, counts.total)
+      : t("{0} 项资产", assetTotal)
+    : t("从添加第一项资产开始");
+
   const modules = {
     host: (
       <Suspense fallback={null}>
@@ -244,57 +272,39 @@ export function Overview() {
     operations: <OperationsCenter />,
     forecast: <ForecastPanel compact />,
     activity: <ActivityJournal />,
-    attention: attentionSection ?? (
-      <PageSection
-        className="overview-attention"
-        title={
-          <>
-            <ListChecks aria-hidden="true" />
-            {t("待处理事项")}
-          </>
-        }
-        aria-label={t("待处理事项")}
-      >
-        <p className="overview-quiet-state">
-          <CircleCheck aria-hidden="true" />
-          {t("暂无待处理事项")}
-        </p>
-      </PageSection>
-    ),
+    attention: <AttentionLine />,
   };
-  // Pair adjacent compact panels. A full-width chart always starts on its own row.
+  // The two financial sections share a row only when adjacent in the user's order.
   const rows: (keyof typeof modules)[][] = [["attention"]];
-  const wide = (panel: keyof typeof modules) =>
-    panel === "host" || panel === "activity" || panel === "attention";
-  for (const panel of panels) {
-    const row = rows[rows.length - 1];
-    if (row.length === 1 && !wide(row[0]) && !wide(panel)) row.push(panel);
-    else rows.push([panel]);
+  const financial = (id: keyof typeof modules) => id === "forecast" || id === "upcoming";
+  for (const id of panels) {
+    const last = rows[rows.length - 1];
+    if (financial(id) && financial(last[0])) last.push(id);
+    else rows.push([id]);
   }
-  const web = isWeb();
-  const headline = assetTotal
-    ? counts.total
-      ? t("{0} 项资产，{1} 项需要留意", assetTotal, counts.total)
-      : t("{0} 项资产", assetTotal)
-    : t("从添加第一项资产开始");
 
   return (
     <div className={web ? "overview-home web-dashboard" : "overview-home overview-layout"}>
       <header className="overview-compact-head">
         <div className="page-heading-summary">
           <h1 className="page-title">{t("资产总览")}</h1>
-          <span className="overview-headline">{headline}</span>
           <PageHelp>{t("集中管理资产，快速找到需要处理的事项。")}</PageHelp>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="overview-actions-line">
           {control}
-          <Button onClick={() => void createAsset()}>
-            <Plus />
+          <Button aria-label={t("添加资产")} onClick={() => void createAsset()}>
+            <Plus aria-hidden="true" />
             {t("添加资产")}
           </Button>
         </div>
+        <div className="overview-headline">
+          {headline}
+          <span>
+            {t("本地时间")} <OverviewClock />
+          </span>
+        </div>
       </header>
-      {statStrip}
+      <SummaryLine />
       {!assetTotal && <QuickStart />}
       <div className="overview-data-grid">
         {rows.map((row) => (

@@ -1,0 +1,285 @@
+/* Data rows share a baseline and separators. Status, capacity and position use independent colors. */
+.reading-grid {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  column-gap: clamp(22px, 3cqi, 52px);
+}
+@container (min-width: 930px) {
+  .reading-grid:not([data-columns="one"]) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.reading-row {
+  container: reading-row / inline-size;
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-width: 0;
+  min-height: 68px;
+  padding: 12px 4px;
+  border-bottom: 1px solid var(--color-line);
+  color: var(--color-ink);
+  font-size: var(--text-meta);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition: background-color var(--dur-fast);
+}
+.reading-row:is(:hover, :focus-within) {
+  background-color: var(--color-surface);
+}
+.reading-identity {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  flex: 1;
+  gap: 10px;
+}
+.reading-name {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  text-align: start;
+}
+.reading-name > span,
+.reading-open,
+.reading-cell > :is(b, time) {
+  display: block;
+  overflow: hidden;
+  min-width: 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.reading-open {
+  text-align: start;
+  font-size: var(--text-meta);
+  font-weight: 620;
+  color: var(--color-ink);
+  line-height: 1.5;
+  padding: 0;
+}
+.reading-open::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+.reading-open:focus-visible {
+  outline: none;
+}
+.reading-open:focus-visible::after {
+  outline: 2px solid var(--color-link);
+  outline-offset: -2px;
+  border-radius: var(--radius-xs);
+}
+.reading-name > span {
+  font-size: var(--text-2xs);
+  color: var(--color-muted);
+}
+.reading-identity .region-flag {
+  width: 19px;
+  height: auto;
+  flex: none;
+  border-radius: 2px;
+  box-shadow: 0 0 0 1px var(--color-border-subtle);
+}
+.reading-icon {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  color: var(--color-muted);
+}
+.reading-state {
+  width: 8px;
+  height: 8px;
+  flex: none;
+  display: inline-block;
+  border-radius: 50%;
+  background: var(--color-dot-online);
+}
+.reading-state[data-state="offline"] {
+  background: var(--color-dot-offline);
+}
+.reading-state[data-state="warning"] {
+  background: var(--color-dot-warning);
+}
+.reading-state:is([data-state="paused"], [data-state="pending"]) {
+  background: var(--color-subtle);
+}
+.reading-state[data-state="pending"] {
+  border: 1px solid var(--color-muted);
+  background: transparent;
+}
+.reading-arrow {
+  width: 15px;
+  height: 15px;
+  flex: none;
+  color: var(--color-muted);
+  transition:
+    color var(--dur-fast),
+    transform var(--dur-fast);
+}
+.reading-row:is(:hover, :focus-within) .reading-arrow {
+  color: var(--color-ink);
+  transform: translateX(2px);
+}
+.server-readings {
+  display: grid;
+  align-items: start;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, 1.22fr) minmax(0, 1.32fr);
+  gap: clamp(10px, 2.1cqi, 36px);
+  width: 64%;
+  min-width: 0;
+}
+.reading-cell {
+  display: grid;
+  align-content: start;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  gap: 2px;
+  line-height: 1.4;
+  font-size: var(--text-2xs);
+}
+.reading-key {
+  color: var(--color-muted);
+  font-weight: 450;
+}
+.reading-cell b,
+.reading-cell time {
+  font-weight: 600;
+}
+.reading-cell time[data-urgent="true"] {
+  color: var(--critical-ink);
+}
+.reading-track {
+  display: block;
+  width: 100%;
+  height: 3px;
+  overflow: hidden;
+  background: var(--color-line);
+  border-radius: 1px;
+}
+.reading-track > i {
+  display: block;
+  height: 100%;
+  transform-origin: left center;
+  background: var(--color-dot-online);
+  transition: transform var(--dur-base) var(--ease-out);
+}
+.reading-track[data-tone="warn"] > i {
+  background: var(--color-dot-warning);
+}
+.reading-track[data-tone="crit"] > i {
+  background: var(--color-dot-offline);
+}
+.reading-unavailable {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 20px;
+  font-size: var(--text-2xs);
+  color: var(--color-muted);
+}
+.reading-row[data-state="offline"] .reading-unavailable > span:first-child {
+  color: var(--critical-ink);
+}
+@container reading-row (max-width: 720px) {
+  .region-code {
+    display: none;
+  }
+}
+@container reading-row (max-width: 518px) {
+  .server-readings {
+    width: 57%;
+    grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, 1.25fr);
+  }
+  .reading-uptime {
+    display: none;
+  }
+}
+@container reading-row (max-width: 424px) {
+  .server-readings {
+    width: 49%;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .reading-identity {
+    gap: 7px;
+  }
+  .reading-expiry,
+  .reading-arrow {
+    display: none;
+  }
+  .server-line .region-flag {
+    width: 16px;
+  }
+}
+@container reading-row (max-width: 355px) {
+  .reading-identity .region-flag,
+  .reading-identity .reading-icon {
+    display: none;
+  }
+  .reading-open {
+    font-size: var(--text-2xs);
+  }
+  .server-readings {
+    width: 51%;
+  }
+  .reading-name > span {
+    font-size: 11px;
+  }
+}
+@container reading-row (max-width: 275px) {
+  .server-readings {
+    gap: 6px;
+  }
+  .reading-cell {
+    font-size: 11px;
+  }
+  .reading-identity {
+    gap: 5px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .reading-track i,
+  .reading-arrow,
+  .reading-row {
+    transition: none;
+  }
+}
+.reading-key .short-unit {
+  display: none;
+}
+@container reading-row (max-width:550px) {
+  .reading-key .short-unit {
+    display: inline;
+  }
+  .reading-key .long-unit {
+    display: none;
+  }
+}
+@container reading-row (min-width:330px) and (max-width:355px) {
+  .server-line .reading-identity .region-flag {
+    display: block;
+    width: 16px;
+  }
+}
+@container operations (max-width:285px) {
+  .server-line {
+    flex-wrap: wrap;
+    gap: 6px;
+    padding-block: 9px;
+  }
+  .server-line .reading-identity {
+    flex-basis: 100%;
+  }
+  .server-line .server-readings {
+    width: 100%;
+    gap: 14px;
+  }
+  .server-line .reading-unavailable {
+    width: 100%;
+    justify-content: start;
+  }
+}

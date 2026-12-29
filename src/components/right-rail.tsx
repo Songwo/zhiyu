@@ -101,7 +101,7 @@ function Panel({
   children: ReactNode;
 }) {
   return (
-    <section className="overflow-hidden rounded-xl bg-card shadow-card">
+    <section className="overflow-hidden border-t border-line">
       <header className="flex items-center justify-between px-4 pb-2 pt-3.5">
         <h2 className="font-semibold tracking-tight">{title}</h2>
         {trailing ? <span className="flex shrink-0 items-center">{trailing}</span> : null}

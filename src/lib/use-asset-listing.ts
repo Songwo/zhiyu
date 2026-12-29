@@ -1,4 +1,4 @@
-import { createContext, useContext, useMemo } from "react";
+import { createContext, useContext, useMemo, useState } from "react";
 import { useShallow } from "zustand/react/shallow";
 import {
   selectResourceSnapshot,
@@ -9,6 +9,10 @@ import {
 import { useAppStore } from "./store";
 import { useLocalDay } from "./use-local-day";
 import { lazyValue } from "./lazy-value";
+import { useSettings } from "./settings";
+import { useLive } from "./live";
+import { sortReadings, type HostOrder } from "./server-line";
+import { intlLocale } from "./i18n";
 
 /** 卡片、表格、关系图起点与批量整理共用一组条件。只有关系图需要取出其他类型的邻居。 */
 export function useListingData(graph: boolean) {
@@ -22,6 +26,7 @@ export function useListingData(graph: boolean) {
       serviceType: s.view === "services" ? s.serviceTypeFilter : "",
     })),
   );
+  const [order, setOrder] = useState<HostOrder>("default");
   const kind = VIEW_ASSET_KIND[view];
   const only = graph ? undefined : kind;
   const snapshot = useAppStore(useShallow((state) => selectResourceSnapshot(state, only)));
@@ -47,6 +52,9 @@ export function useListingData(graph: boolean) {
   const filterKey = JSON.stringify([view, query, filter, tags, expiry, serviceType]);
   return {
     snapshot,
+    order,
+    setOrder,
+    today,
     get base() {
       return getBase();
     },
@@ -73,14 +81,44 @@ export function useMatchedCount() {
   return listing && !listing.wholeList ? listing.rows.length : undefined;
 }
 
-/** 单类卡片保留原始对象和原有顺序。 */
-export function useCardItems<T extends { id: string }>(source: T[]) {
+/** Default lists do not materialize table rows. Sort a filtered copy, never the stored assets. */
+export function useAssetItems<T extends { id: string }>(source: T[]) {
   const listing = useAssetListing();
   const rows = listing.wholeList ? null : listing.rows;
-  const items = useMemo(() => {
+  const flat = useSettings((s) => s.assetLayout === "list");
+  const order = flat ? listing.order : "default";
+  const live = useLive((s) =>
+    order === "cpu" ? s.cpu : order === "memory" ? s.memory : undefined,
+  );
+  const selected = useMemo(() => {
     if (!rows) return source;
     const ids = new Set(rows.map((row) => row.id));
     return source.filter((item) => ids.has(item.id));
   }, [rows, source]);
-  return { items, filterKey: listing.filterKey };
+  const servers = listing.snapshot.servers;
+  const base =
+    order === "default" || order === "cpu" || order === "memory" || order === "disk"
+      ? null
+      : (rows ?? listing.base);
+  const locale = intlLocale();
+  const items = useMemo(() => {
+    if (order === "default") return selected;
+    if (order === "cpu" || order === "memory" || order === "disk") {
+      return sortReadings(selected, new Map(servers.map((s) => [s.id, s])), order, live);
+    }
+    if (!base) return selected;
+    const collator = new Intl.Collator(locale, { numeric: true, sensitivity: "base" });
+    const priority = { offline: 0, warning: 1, online: 2 };
+    const sorted = [...base].sort((a, b) => {
+      if (order === "status")
+        return (a.pending ? 3 : priority[a.status]) - (b.pending ? 3 : priority[b.status]);
+      if (order === "expiry")
+        return (a.expires || "9999-12-31").localeCompare(b.expires || "9999-12-31");
+      return collator.compare(a.name, b.name);
+    });
+    const map = new Map(selected.map((item) => [item.id, item]));
+    return sorted.map((row) => map.get(row.id)!);
+  }, [base, order, locale, selected, servers, live]);
+  const now = useMemo(() => new Date(listing.today + "T12:00:00"), [listing.today]);
+  return { items, flat, now, filterKey: listing.filterKey };
 }

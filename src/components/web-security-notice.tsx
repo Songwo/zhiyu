@@ -6,7 +6,7 @@ export function WebSecurityNotice() {
   return (
     <aside
       aria-label={t("Web 安全提醒")}
-      className="mx-4 mt-3 rounded-xl border border-warn/30 bg-warn/5 px-4 py-3 text-2xs leading-relaxed text-ink sm:mx-6"
+      className="border-b border-warn/25 bg-warn/5 px-4 py-2 text-2xs leading-relaxed text-ink sm:px-8"
     >
       <details>
         <summary className="flex cursor-pointer items-start gap-2 font-medium">

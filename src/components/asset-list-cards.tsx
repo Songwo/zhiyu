@@ -7,7 +7,7 @@ import { subscriptionCost } from "@/lib/subscription-cost";
 import { useLive } from "@/lib/live";
 import { dotClass, KIND_LABEL } from "@/lib/status";
 import { useAppStore } from "@/lib/store";
-import { useAssetListing, useCardItems } from "@/lib/use-asset-listing";
+import { useAssetListing, useAssetItems } from "@/lib/use-asset-listing";
 import { refKey } from "@/lib/operations";
 import { groupByTag, tagIndex, tagsOf } from "@/lib/tags";
 import type { AssetKind, Taggable } from "@/lib/types";
@@ -17,6 +17,8 @@ import { Button } from "./ui/button";
 import { PagedItems } from "./ui/paged-items";
 import { CountUp } from "./ui/time-ago";
 import { GroupHeading } from "./tag-bar";
+import { AssetLine } from "./asset-line";
+import { useSettings } from "@/lib/settings";
 import { ServiceCard } from "./service-card";
 import { AiCard, CertCard, DomainCard, MailCard, SecretCard, ServerCard } from "./asset-card";
 
@@ -38,7 +40,7 @@ export default function AssetListCards({ view }: { view: keyof typeof lists }) {
 
 function Empty({ text }: { text: string }) {
   return (
-    <div className="rounded-xl bg-card px-6 py-16 text-center shadow-card">
+    <div className="px-6 py-14 text-center">
       <p className="text-meta text-muted">{text}</p>
     </div>
   );
@@ -110,10 +112,11 @@ function CardBatch<T>({
   render: (item: T) => ReactNode;
 }) {
   const [extra, setExtra] = useState(0);
+  const flat = useSettings((s) => s.assetLayout === "list");
   const limit = batch + extra;
   return (
     <>
-      <div className={GRID}>
+      <div className={flat ? "asset-batch asset-lines" : "asset-batch asset-card-grid"}>
         {label && <GroupHeading label={label} count={items.length} />}
         {items.slice(0, limit).map(render)}
       </div>
@@ -135,39 +138,57 @@ function CardBatch<T>({
 
 function ServersView() {
   const list = useAppStore((s) => s.servers);
-  const { items, filterKey } = useCardItems(list);
+  const { items, filterKey, flat, now } = useAssetItems(list);
   return (
     <AssetList
       key={filterKey}
       items={items}
       empty={t("没有匹配的服务器。点击「添加服务器」录入一台。")}
-      render={(s) => <ServerCard key={s.id} data={s} />}
+      render={(s) =>
+        flat ? (
+          <AssetLine key={s.id} entry={{ kind: "server", data: s }} now={now} />
+        ) : (
+          <ServerCard key={s.id} data={s} />
+        )
+      }
     />
   );
 }
 
 function ServicesView() {
   const list = useAppStore((s) => s.services);
-  const { items, filterKey } = useCardItems(list);
+  const { items, filterKey, flat, now } = useAssetItems(list);
   return (
     <AssetList
       key={filterKey}
       items={items}
       empty={t("没有匹配的服务。点击「添加服务」记录 Workers、博客或自建服务。")}
-      render={(s) => <ServiceCard key={s.id} data={s} />}
+      render={(s) =>
+        flat ? (
+          <AssetLine key={s.id} entry={{ kind: "service", data: s }} now={now} />
+        ) : (
+          <ServiceCard key={s.id} data={s} />
+        )
+      }
     />
   );
 }
 
 function DomainsView() {
   const list = useAppStore((s) => s.domains);
-  const { items, filterKey } = useCardItems(list);
+  const { items, filterKey, flat, now } = useAssetItems(list);
   return (
     <AssetList
       key={filterKey}
       items={items}
       empty={t("没有匹配的域名。")}
-      render={(s) => <DomainCard key={s.id} data={s} />}
+      render={(s) =>
+        flat ? (
+          <AssetLine key={s.id} entry={{ kind: "domain", data: s }} now={now} />
+        ) : (
+          <DomainCard key={s.id} data={s} />
+        )
+      }
     />
   );
 }
@@ -177,10 +198,10 @@ function AiView() {
   const cost = subscriptionCost(list);
   const spend = cost.total;
   const missingPrice = cost.missing;
-  const { items, filterKey } = useCardItems(list);
+  const { items, filterKey, flat, now } = useAssetItems(list);
   return (
     <div>
-      <div className="subscription-spend mx-4 mt-3 rounded-xl bg-card px-4 py-3 shadow-card">
+      <div className="subscription-spend mx-4 mt-3 flex flex-wrap items-center gap-3 border-b border-line py-3">
         <p className="text-2xs text-muted">{t("本月订阅合计")}</p>
         <p className="text-xl font-semibold tabular-nums">
           {cost.known === 0 && missingPrice > 0 ? (
@@ -197,7 +218,13 @@ function AiView() {
         key={filterKey}
         items={items}
         empty={t("没有匹配的 AI 订阅。")}
-        render={(s) => <AiCard key={s.id} data={s} />}
+        render={(s) =>
+          flat ? (
+            <AssetLine key={s.id} entry={{ kind: "ai", data: s }} now={now} />
+          ) : (
+            <AiCard key={s.id} data={s} />
+          )
+        }
       />
     </div>
   );
@@ -205,13 +232,19 @@ function AiView() {
 
 function CertsView() {
   const list = useAppStore((s) => s.certs);
-  const { items, filterKey } = useCardItems(list);
+  const { items, filterKey, flat, now } = useAssetItems(list);
   return (
     <AssetList
       key={filterKey}
       items={items}
       empty={t("没有匹配的证书。")}
-      render={(s) => <CertCard key={s.id} data={s} />}
+      render={(s) =>
+        flat ? (
+          <AssetLine key={s.id} entry={{ kind: "cert", data: s }} now={now} />
+        ) : (
+          <CertCard key={s.id} data={s} />
+        )
+      }
     />
   );
 }
@@ -396,7 +429,7 @@ function TerminalView() {
   const sessionIds = useAppStore((s) => s.sshSessionIds);
   const openSsh = useAppStore((s) => s.openSsh);
   const cpuMap = useLive((s) => s.cpu);
-  const { items } = useCardItems(list);
+  const { items } = useAssetItems(list);
 
   return (
     <div className="mx-4 mt-4 pb-24">

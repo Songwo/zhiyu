@@ -130,7 +130,15 @@ try {
     await page.waitForURL(base + "/domains");
     await page.locator('[data-workspace-view="domains"]').waitFor();
     await visit("/");
-    await page.getByText("ocean.example.test", { exact: false }).first().waitFor();
+    const hosts = page.locator(".overview-operations .server-line");
+    await hosts.first().waitFor();
+    assert.equal(await hosts.count(), 5);
+    assert.equal(await hosts.nth(1).getByRole("meter").count(), 0);
+    assert.equal(await hosts.nth(2).getByRole("meter").count(), 3);
+    assert.equal(await hosts.first().getByRole("meter").count(), 0);
+    const reader = page.locator(".overview-reader");
+    await reader.evaluate((img) => img.decode());
+    assert.ok(await reader.evaluate((img) => img.naturalHeight > 0));
     await page.evaluate(() => document.fonts.ready);
     await mkdir("screenshots", { recursive: true });
     await page.screenshot({ path: "screenshots/next-overview.png" });
@@ -143,14 +151,27 @@ try {
     await loadDomains(() => visit("/domains"));
     await visit("/");
     const ops = page.getByRole("region", { name: "运维中心" });
+    const sort = async (label) => {
+      await ops.getByRole("combobox", { name: "运维排序" }).click();
+      await page.getByRole("option", { name: label, exact: true }).click();
+    };
+    await sort("CPU 从高到低");
+    assert.match(await hosts.first().innerText(), /sg-db-primary/);
+    await ops.getByRole("button", { name: "切换为单列" }).click();
+    assert.equal(await ops.locator(".reading-grid").getAttribute("data-columns"), "one");
+    await ops.getByRole("button", { name: "切换为双列" }).click();
     await ops.getByRole("button", { name: /^需处理/ }).click();
     await ops.getByRole("button", { name: /^域名/ }).click();
     await ops.getByRole("searchbox").fill("OCEAN");
-    assert.equal(await ops.locator(".insight-list button").count(), 1);
+    assert.equal(await ops.locator(".reading-grid .reading-open").count(), 1);
     await ops.getByText("ocean.example.test", { exact: false }).first().waitFor();
     await ops.getByRole("button", { name: "重置筛选" }).click();
-    await ops.getByRole("button", { name: "异常优先" }).click();
-    await ops.getByRole("button", { name: "到期优先" }).waitFor();
+    await sort("异常优先");
+    assert.equal(await ops.locator(".monitor-item").first().getAttribute("data-state"), "warning");
+    await sort("到期优先");
+    assert.ok(
+      await ops.getByRole("combobox", { name: "运维排序" }).getByText("到期优先").isVisible(),
+    );
     await ops.getByRole("button", { name: "异常记录" }).click();
     await ops
       .locator("div.ops-event")
@@ -178,7 +199,6 @@ try {
     await forecast.waitFor({ state: "detached" });
     await visit("/");
     await customize.click();
-
     const toggle = page.getByRole("checkbox", { name: "续费预测" });
     await toggle.waitFor();
     await page.waitForFunction(() => !document.querySelector(".dashboard-options input")?.disabled);
@@ -191,6 +211,20 @@ try {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.waitForTimeout(300);
     await page.screenshot({ path: "screenshots/next-mobile.png" });
+    const categoryButton = page.getByRole("button", { name: "按分类", exact: true });
+    await categoryButton.click();
+    await page.locator(".overview-categories .attention-row").first().waitFor();
+    await categoryButton.click();
+    const openSearch = ops.getByRole("button", { name: "搜索资产或记录", exact: true });
+    await openSearch.click();
+    const hostSearch = ops.getByRole("searchbox");
+    assert.ok(await hostSearch.evaluate((el) => el === document.activeElement));
+    await hostSearch.fill("sg-db");
+    assert.equal(await hosts.count(), 1);
+    await hostSearch.press("Escape");
+    await openSearch.waitFor();
+    assert.ok(await openSearch.evaluate((el) => el === document.activeElement));
+    assert.equal(await hosts.count(), 5);
     assert.ok(
       await page.evaluate(() =>
         [...document.querySelectorAll("body,.workspace-scroll,.web-dashboard")].every(

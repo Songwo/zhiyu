@@ -1,9 +1,10 @@
+import { checkedUrl } from "./browser-guard.mjs";
 import { navigateDesktop } from "./navigation-helper.mjs";
 import assert from "node:assert/strict";
 import { mkdir } from "node:fs/promises";
 import { chromium } from "playwright";
 
-await mkdir("release/screenshots", { recursive: true });
+await mkdir("screenshots", { recursive: true });
 const browser = await chromium.launch({ headless: true });
 const context = await browser.newContext({
   locale: "zh-CN",
@@ -54,7 +55,10 @@ page.on("pageerror", (error) => errors.push(error.message));
 const stored = () => page.evaluate(() => JSON.parse(localStorage.getItem("sinan-assets-v1")).state);
 const row = () => page.locator("[data-phone-id]").filter({ hasText: "+1 555 100 2000" });
 try {
-  await page.goto("http://127.0.0.1:8080/", { waitUntil: "domcontentloaded", timeout: 90000 });
+  await page.goto(checkedUrl(process.env.NANPAD_QA_URL ?? "http://127.0.0.1:8198/"), {
+    waitUntil: "domcontentloaded",
+    timeout: 90000,
+  });
   await page.locator('[data-app-ready="true"]').waitFor({ timeout: 90000 });
   await navigateDesktop(page, "号码管理");
   await page.getByText("还没有保存号码", { exact: true }).waitFor();
@@ -104,7 +108,7 @@ try {
   );
   await page.getByRole("combobox", { name: "到期筛选", exact: true }).click();
   await page.getByRole("option", { name: "全部号码", exact: true }).click();
-  await page.screenshot({ path: "release/screenshots/phone-desktop.png" });
+  await page.screenshot({ path: "screenshots/phone-desktop.png" });
 
   await navigateDesktop(page, "AI 订阅");
   await page.locator('[data-asset-id="qa-ai-a"]').click();
@@ -130,7 +134,7 @@ try {
   await page.locator("[data-phone-id]").first().waitFor();
   assert.equal(await page.locator("[data-phone-id]").count(), 2);
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.screenshot({ path: "release/screenshots/phone-mobile.png" });
+  await page.screenshot({ path: "screenshots/phone-mobile.png" });
   assert.ok(
     await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1),
   );
@@ -163,7 +167,7 @@ try {
     ),
   );
 } catch (error) {
-  await page.screenshot({ path: "release/screenshots/phone-failure.png" });
+  await page.screenshot({ path: "screenshots/phone-failure.png" });
   console.log(
     JSON.stringify({ body: (await page.locator("body").innerText()).slice(0, 4000), errors }),
   );

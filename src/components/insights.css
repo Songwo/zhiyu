@@ -10,17 +10,13 @@
 }
 .insight-head,
 .insight-head h2,
-.ops-legend,
-.ops-filters,
 .insight-list button,
-.ops-event,
 .asset-brief {
   display: flex;
   align-items: center;
   gap: 10px;
 }
-.insight-head,
-.ops-event {
+.insight-head {
   justify-content: space-between;
   flex-wrap: wrap;
 }
@@ -40,9 +36,7 @@
 .insight-caption,
 .insight-note,
 .insight-list small,
-.ops-event time,
-.budget-value small,
-.ops-legend {
+.budget-value small {
   font-size: 12px;
   color: var(--color-muted);
   font-weight: 400;
@@ -51,8 +45,7 @@
   margin-top: 12px;
   line-height: 1.55;
 }
-.insight-caption strong,
-.ops-legend b {
+.insight-caption strong {
   color: var(--color-ink);
 }
 .forecast-layout {
@@ -79,8 +72,7 @@
 }
 .forecast-bars button:hover,
 .forecast-bars button[aria-pressed="true"],
-.insight-list button:hover,
-.ops-filters button:hover {
+.insight-list button:hover {
   background: var(--color-surface);
   color: var(--color-ink);
 }
@@ -146,7 +138,6 @@
   font-weight: 650;
   overflow-wrap: anywhere;
 }
-.ops-track,
 .budget-track {
   display: flex;
   height: 7px;
@@ -154,72 +145,8 @@
   overflow: hidden;
   border-radius: 8px;
 }
-.ops-track {
-  margin: 14px 0 6px;
-}
-.ops-legend {
-  gap: 2px 6px;
-}
-.ops-legend button {
-  min-height: 32px;
-  padding: 0 6px;
-  border-radius: 8px;
-}
-.ops-legend button:hover,
-.ops-legend button[aria-pressed="true"] {
-  background: var(--color-selected);
-  color: var(--color-ink);
-}
-.ops-legend button[aria-pressed="true"] {
-  font-weight: 600;
-  box-shadow: inset 0 0 0 1px var(--color-line);
-}
-.ops-date {
-  font-size: 12px;
-  color: var(--color-muted);
-}
-.ops-date[data-urgent="true"] {
-  color: var(--critical-ink);
-}
-.ops-track i:nth-child(1),
-.ops-legend button:nth-child(1)::before {
-  background: var(--color-ok);
-}
-.ops-track i:nth-child(2),
-.ops-legend button:nth-child(2)::before {
-  background: var(--color-crit);
-}
-.ops-track i:nth-child(3),
-.ops-legend button:nth-child(3)::before {
-  background: var(--color-subtle);
-}
-.ops-legend,
-.ops-filters,
 .asset-brief {
   flex-wrap: wrap;
-}
-.ops-legend button::before {
-  content: "";
-  display: inline-block;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  margin-right: 5px;
-}
-.ops-filters {
-  gap: 4px;
-  margin: 6px 0 12px;
-}
-.ops-filters button {
-  font-size: 12px;
-  color: var(--color-muted);
-  padding: 7px 9px;
-  border-radius: 8px;
-}
-.ops-filters button[aria-pressed="true"] {
-  background: var(--color-selected);
-  color: var(--color-ink);
-  font-weight: 600;
 }
 .insight-list {
   margin-top: 10px;
@@ -229,8 +156,7 @@
 .insight-list h3 {
   padding: 5px;
 }
-.insight-list button,
-.ops-event {
+.insight-list button {
   width: 100%;
   min-height: 42px;
   padding: 8px 5px;
@@ -250,20 +176,9 @@
   text-overflow: ellipsis;
   overflow: hidden;
 }
-.ops-event {
-  font-size: 13px;
-  overflow-wrap: anywhere;
-}
-.ops-event > span:first-child {
-  flex: 1 1 10rem;
-  min-width: 0;
-}
 .asset-brief {
-  padding: 10px 14px;
-  border: 1px solid var(--color-line);
-  border-radius: 12px;
-  background: var(--color-card);
-  font-size: 13px;
+  padding: 5px 0;
+  font-size: var(--text-meta);
 }
 .asset-brief button {
   color: var(--color-link);
@@ -312,7 +227,6 @@
     gap: 6px;
     font-size: 12px;
   }
-  .ops-filters button,
   .asset-brief button {
     min-height: 44px;
   }

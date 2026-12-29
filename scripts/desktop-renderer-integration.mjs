@@ -98,6 +98,34 @@ async function checkSearchHint(input) {
 try {
   const button = (parent, name) => parent.getByRole("button", { name, exact: true });
   {
+    // Keyboard return must work even before the lazy details chunk reaches the browser.
+    const p = await fixture(1280, 800, { assetLayout: "list" });
+    const gate = Promise.withResolvers();
+    const detailChunk = /\/expand-layer-[^/]+\.js$/;
+    await p.route(detailChunk, async (route) => {
+      await gate.promise;
+      await route.continue().catch(() => {});
+    });
+    const source = p.locator(".overview-operations .reading-open").first();
+    try {
+      const requested = p.waitForRequest(detailChunk);
+      await source.press("Enter");
+      await requested;
+      await p.locator('[data-workspace-view="detail"]').waitFor();
+      await p.keyboard.press("Escape");
+      await source.waitFor({ timeout: 3000 });
+      assert.ok(await source.evaluate((el) => el === document.activeElement));
+    } finally {
+      gate.resolve();
+    }
+    await source.press("Enter");
+    await p.getByRole("region", { name: "资产详情", exact: true }).waitFor();
+    await p.keyboard.press("Escape");
+    await source.waitFor();
+    await close(p);
+    console.log("Escape before and after the first detail load restores the source row");
+  }
+  {
     const favorites = ["overview", "domains", "renewals", "tags", "docs"];
     const p = await fixture(390, 844, { sidebarFavorites: favorites });
     assert.ok(await journalKeyboardNavigation(p), "标题栏和日期应在窄屏键盘定位后保持可见");
@@ -614,6 +642,94 @@ try {
     assert.ok(backdrop.slice(0, 3).every((n) => n < 60) && backdrop[3] > 95);
     await close(p);
     console.log("Accent keyboard selection, system theme, persistence and dark overlay passed");
+  }
+  {
+    const p = await fixture(
+      1440,
+      940,
+      {
+        assetLayout: "list",
+        sidebarFavorites: ["overview", "servers", "domains", "certs", "services", "ai"],
+      },
+      {
+        ...demoSnapshot(),
+        services: [
+          {
+            id: "demo-status",
+            name: "Example availability",
+            category: "custom",
+            provider: "Synthetic",
+            url: "https://status.example.test",
+            tags: ["qa"],
+            notes: "",
+            demo: true,
+            status: "online",
+          },
+        ],
+      },
+    );
+    await p.locator(".overview-operations .server-line").first().waitFor();
+    const summary = p.locator(".overview-summary-line");
+    assert.equal(await summary.locator("button").count(), 4);
+    assert.ok(
+      await summary.evaluate((section) =>
+        [...section.querySelectorAll("button")].every(
+          (b) => getComputedStyle(b).boxShadow === "none",
+        ),
+      ),
+    );
+    const inventory = p.locator(".asset-lines");
+    for (const label of ["服务器", "域名", "安全证书", "服务资产", "AI 订阅"]) {
+      await go(p, label);
+      await inventory.first().waitFor();
+      const row = inventory.locator(".reading-row").first();
+      await row.waitFor();
+      const source = row.locator(".reading-open");
+      await source.press("Enter");
+      // The shell can switch views before the lazy detail module has registered Escape.
+      await p.getByRole("region", { name: "资产详情", exact: true }).waitFor();
+      await p.waitForFunction(() => document.activeElement?.classList.contains("detail-back"));
+      await p.keyboard.press("Escape");
+      await p.waitForFunction(
+        (button) => button === document.activeElement,
+        await source.elementHandle(),
+      );
+      for (const width of [1440, 1024, 768, 390, 320]) {
+        await p.setViewportSize({ width, height: 844 });
+        await p.evaluate(
+          () =>
+            new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
+        );
+        const fit = await p.evaluate(() =>
+          [
+            ...document.querySelectorAll(
+              ".asset-batch,.reading-row,.workspace-scroll,.workspace-controls,.line-actions",
+            ),
+          ]
+            .filter((el) => el.clientWidth > 0 && el.scrollWidth > el.clientWidth + 1)
+            .map((el) => [el.className, el.scrollWidth, el.clientWidth]),
+        );
+        assert.deepEqual(fit, [], label + " / " + width);
+      }
+      await p.setViewportSize({ width: 1440, height: 940 });
+    }
+    await go(p, "服务器");
+    await p.getByRole("button", { name: "卡片视图", exact: true }).click();
+    await p.locator(".server-card").first().waitFor();
+    await p.getByRole("button", { name: "列表视图", exact: true }).click();
+    await inventory.first().waitFor();
+    await p.reload();
+    await p.locator('[data-app-ready="true"]').waitFor();
+    await go(p, "服务器");
+    await inventory.first().waitFor();
+    assert.equal(
+      await p.getByRole("button", { name: "列表视图", exact: true }).getAttribute("aria-pressed"),
+      "true",
+    );
+    await close(p);
+    console.log(
+      "Compact inventory: 5 asset types × 5 widths, detail focus, view persistence passed",
+    );
   }
   const page = await fixture(1440, 960, {
     sidebarFavorites: ["overview", "renewals", "servers", "domains", "mail", "docs"],

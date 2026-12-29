@@ -36,8 +36,9 @@ function warmPage(id: ViewId) {
   const connection = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
   if (connection?.saveData || id === "overview" || id === "terminal") return;
   if (id === "domains") DomainsCloudflareEntry.warm();
+  const layout = useSettings.getState().assetLayout;
   const target =
-    pages[id] ?? (useSettings.getState().assetLayout === "cards" ? AssetListCards : AssetWorkspace);
+    pages[id] ?? (layout === "cards" || layout === "list" ? AssetListCards : AssetWorkspace);
   target.warm();
 }
 

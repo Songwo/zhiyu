@@ -37,6 +37,7 @@ import {
 } from "./terminal-appearance.mjs";
 type TerminalAppearance = ReturnType<typeof normalizeTerminalAppearance>;
 
+export type AssetLayout = "list" | "cards" | "table" | "graph";
 export type ThemeChoice = "system" | "light" | "dark";
 export type ResolvedTheme = "light" | "dark";
 export const ACCENTS = ["stone", "pine", "graphite", "clay"] as const;
@@ -67,6 +68,8 @@ interface SettingsState {
   setSidebarFavorites: (ids: readonly ViewId[]) => void;
   sidebarExpandedGroups: Record<string, boolean>;
   setSidebarGroupExpanded: (group: string, expanded: boolean) => void;
+  overviewSingleColumn: boolean;
+  setOverviewSingleColumn: (single: boolean) => void;
   /** 首页「快速开始」是否已被用户收起。 */
   quickStartHidden: boolean;
   setQuickStartHidden: (hidden: boolean) => void;
@@ -82,10 +85,10 @@ interface SettingsState {
   annualBudgets: Record<"CNY" | "USD", number | null>;
   usdToCny: number | null;
   setUsdToCny: (rate: number | null) => void;
-  assetLayout: "cards" | "table" | "graph";
+  assetLayout: AssetLayout;
   tablePreferences: TablePreferences;
   setTablePreference: (key: TableScope, value: TablePreference) => void;
-  setAssetLayout: (layout: "cards" | "table" | "graph") => void;
+  setAssetLayout: (layout: AssetLayout) => void;
   language: LocaleChoice;
   setLanguage: (language: LocaleChoice) => void;
   theme: ThemeChoice;
@@ -190,12 +193,14 @@ export const useSettings = create<SettingsState>()(
           set({ zoomPercent });
         }
       },
+      overviewSingleColumn: false,
+      setOverviewSingleColumn: (overviewSingleColumn) => set({ overviewSingleColumn }),
       quickStartHidden: false,
       setQuickStartHidden: (quickStartHidden) => set({ quickStartHidden }),
       annualBudgets: { CNY: null, USD: null },
       usdToCny: null,
       setUsdToCny: (rate) => set({ usdToCny: readRate(rate) }),
-      assetLayout: "cards",
+      assetLayout: "list",
       tablePreferences: {},
       setTablePreference: (scope, value) =>
         set((s) => ({
@@ -239,6 +244,7 @@ export const useSettings = create<SettingsState>()(
           quickNav: s.quickNav,
           savedFilters: s.savedFilters,
           sidebarExpandedGroups: s.sidebarExpandedGroups,
+          overviewSingleColumn: s.overviewSingleColumn,
           quickStartHidden: s.quickStartHidden,
           documentListCollapsed: s.documentListCollapsed,
         }) as SettingsState,
@@ -248,6 +254,12 @@ export const useSettings = create<SettingsState>()(
           ...current,
           ...saved,
           accent: readAccent(saved?.accent),
+          assetLayout:
+            saved?.assetLayout === "cards" ||
+            saved?.assetLayout === "table" ||
+            saved?.assetLayout === "graph"
+              ? saved.assetLayout
+              : "list",
           autoLoadMailImages: saved?.autoLoadMailImages === true,
           motionMode: normalizeMotionMode(saved?.motionMode),
           graphAppearance: normalizeGraphAppearance(saved?.graphAppearance),
@@ -273,6 +285,7 @@ export const useSettings = create<SettingsState>()(
               saved?.sidebarExpandedGroups?.[key] === true,
             ]),
           ),
+          overviewSingleColumn: saved?.overviewSingleColumn === true,
           quickStartHidden: saved?.quickStartHidden === true,
           documentListCollapsed: saved?.documentListCollapsed === true,
           annualBudgets: {
