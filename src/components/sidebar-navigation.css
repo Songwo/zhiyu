@@ -5,7 +5,7 @@
 }
 .sidebar-drawer-scrim {
   z-index: 40;
-  background: rgb(0 0 0 / 30%);
+  background: var(--color-scrim);
 }
 .sidebar-drawer {
   z-index: 41;
@@ -206,6 +206,17 @@
   background: var(--active-bg);
   border-radius: var(--radius-sm);
 }
+/* 当前位置随原有滑块移动，单色或低饱和屏幕也能辨认。 */
+.app-sidebar .sidebar-active-pill::before {
+  content: "";
+  position: absolute;
+  inset-inline-start: 0;
+  top: 32%;
+  bottom: 32%;
+  width: 3px;
+  border-radius: 2px;
+  background: var(--color-link);
+}
 .app-sidebar .sidebar-nav-item[data-active="true"] .sidebar-item-icon {
   stroke-width: 2;
 }
@@ -286,7 +297,7 @@
   position: fixed;
   z-index: var(--z-overlay, 100);
   inset: 0;
-  background: rgb(0 0 0 / 32%);
+  background: var(--color-scrim);
 }
 
 .sidebar-directory {

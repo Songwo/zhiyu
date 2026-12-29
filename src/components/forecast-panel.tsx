@@ -70,8 +70,9 @@ export function ForecastPanel({ compact = false }: { compact?: boolean }) {
       </div>
       <div className="forecast-layout">
         <div className="min-w-0">
-          <p className="insight-caption">
-            {t("今天至 {0} 月末", plan[5].month)} · <strong>{money(total)}</strong>
+          <p className="insight-caption forecast-summary">
+            <strong>{money(total)}</strong>
+            <span>{t("今天至 {0} 月末", plan[5].month)}</span>
           </p>
           {!plan.some((x) => x.items.length) ? (
             <p className="insight-caption py-5">
@@ -85,11 +86,11 @@ export function ForecastPanel({ compact = false }: { compact?: boolean }) {
                   type="button"
                   aria-pressed={month === m}
                   aria-label={t("{0} 预计续费 {1}，共 {2} 项", m, money(amount), items.length)}
-                  title={money(amount)}
+                  title={t("{0} 预计续费 {1}，共 {2} 项", m, money(amount), items.length)}
                   onClick={() => setMonth(month === m ? "" : m)}
                 >
                   <span className="truncate">{items.length ? money(amount) : "–"}</span>
-                  <span className="bar-track">
+                  <span className="bar-track" data-empty={!items.length}>
                     <i
                       style={{ height: amount ? Math.max(4, (amount / peak) * 100) + "%" : "0%" }}
                     />

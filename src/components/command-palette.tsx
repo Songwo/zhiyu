@@ -220,7 +220,7 @@ export function CommandPalette() {
   return (
     <Dialog.Root open={open} onOpenChange={setOpen}>
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-50 bg-ink/30" />
+        <Dialog.Overlay className="workspace-command-scrim fixed inset-0 z-50 bg-scrim" />
         <Palette onClose={close} catalog={catalog} />
       </Dialog.Portal>
     </Dialog.Root>

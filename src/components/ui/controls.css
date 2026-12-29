@@ -18,7 +18,7 @@
 
   .ui-button:focus-visible,
   .ui-select-trigger:focus-visible {
-    outline: 2px solid var(--color-ink);
+    outline: 2px solid var(--color-border-focus);
     outline-offset: 2px;
   }
 
@@ -118,7 +118,7 @@
   }
 
   .ui-select-trigger[data-state="open"] {
-    border-color: var(--color-ink);
+    border-color: var(--color-border-focus);
     box-shadow: var(--shadow-focus-ring);
   }
 

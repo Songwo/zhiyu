@@ -316,7 +316,7 @@
   transition: stroke-dasharray var(--dur-base) var(--ease-out);
 }
 .overview-dial strong {
-  font-size: 32px;
+  font-size: 34px;
   line-height: 1.15;
   letter-spacing: -0.03em;
   color: var(--color-ink);
@@ -414,11 +414,13 @@
 .overview-upcoming .agenda-costs {
   margin: 6px 0 2px;
   padding: 8px 10px;
-  color: var(--active-ink);
-  background: color-mix(in srgb, var(--active-bg) 56%, var(--color-card));
+  color: var(--color-muted);
+  background: var(--color-surface);
 }
 .overview-upcoming .agenda-costs strong {
-  color: var(--active-ink);
+  color: var(--color-ink);
+  font-size: 17px;
+  letter-spacing: -0.02em;
 }
 .overview-upcoming .upcoming-row {
   padding-inline: 4px;
@@ -500,19 +502,6 @@
 .overview-operations button:hover .ops-kind {
   background: var(--active-bg);
   color: var(--active-ink);
-}
-.renewal-forecast .bar-track {
-  width: 60%;
-  border-radius: 6px;
-}
-.renewal-forecast .bar-track i {
-  background: color-mix(in srgb, var(--color-link) 76%, var(--color-card));
-  transition:
-    height var(--dur-base) var(--ease-out),
-    background-color var(--dur-fast);
-}
-.renewal-forecast button:is(:hover, [aria-pressed="true"]) .bar-track i {
-  background: var(--color-link);
 }
 .overview-home :is(.stat-strip, .overview-summary-line) {
   display: grid;

@@ -118,6 +118,7 @@ try {
       ["语言", "language"],
       ["新手", "guide"],
       ["主题", "theme"],
+      ["配色", "accent"],
       ["di lan", "bottom"],
     ]) {
       await p.keyboard.press("Control+k");
@@ -167,7 +168,7 @@ try {
     assert.equal(await button(nav, "域名").getAttribute("aria-current"), "page");
     await close(p);
     console.log(
-      "Shortcut bar and focus: 6 settings, swap, replace, reset, copy, persisted navigation",
+      "Shortcut bar and focus: 7 settings, swap, replace, reset, copy, persisted navigation",
     );
   }
   for (const language of ["zh", "en"]) {
@@ -552,6 +553,66 @@ try {
     console.log(
       "5000 individual tags: capped picker, exact match, IME, grouped last page, return focus and group expansion",
     );
+  }
+  // 旧偏好回落到默认强调色。明暗切换、状态颜色和快捷方式互不影响。
+  {
+    const p = await fixture(390, 844, { theme: "system", accent: "unknown" });
+    const root = p.locator("html");
+    assert.equal(await root.getAttribute("data-accent"), "pine");
+    await p.keyboard.press("Control+k");
+    await p.locator("[cmdk-input]").fill("配色");
+    await p.getByRole("option", { name: /外观/ }).first().waitFor();
+    await p.keyboard.press("Enter");
+    const choices = p.locator(".accent-choices");
+    const selected = choices.locator('[aria-pressed="true"]');
+    await selected.waitFor();
+    assert.equal(await selected.innerText(), "松绿");
+    for (const mode of ["light", "dark"]) {
+      await p.emulateMedia({ colorScheme: mode });
+      await p.waitForFunction((t) => document.documentElement.dataset.theme === t, mode);
+      const accents = new Set();
+      const statuses = new Set();
+      for (const [id, name] of [
+        ["pine", "松绿"],
+        ["graphite", "石墨"],
+        ["clay", "陶土"],
+      ]) {
+        await button(choices, name).press("Enter");
+        assert.equal(await root.getAttribute("data-accent"), id);
+        assert.equal(await selected.innerText(), name);
+        const [link, status] = await root.evaluate((el) => {
+          const css = getComputedStyle(el);
+          return [
+            css.getPropertyValue("--color-link"),
+            ["ok", "warn", "crit"].map((key) => css.getPropertyValue("--color-" + key)).join(),
+          ];
+        });
+        accents.add(link);
+        statuses.add(status);
+        assert.ok(await choices.evaluate((el) => el.scrollWidth <= el.clientWidth + 1));
+        assert.deepEqual(await p.evaluate(textContrastIssues), [], mode + " / " + id);
+      }
+      assert.equal(accents.size, 3);
+      assert.equal(statuses.size, 1);
+    }
+    await p.reload();
+    await p.locator('[data-app-ready="true"]').waitFor();
+    assert.equal(await root.getAttribute("data-accent"), "clay");
+    assert.equal(await root.getAttribute("data-theme"), "dark");
+    await p.keyboard.press("Control+k");
+    await p.locator("[cmdk-input]").waitFor();
+    const backdrop = await p
+      .locator(".bg-scrim")
+      .first()
+      .evaluate((el) => {
+        const ctx = document.createElement("canvas").getContext("2d");
+        ctx.fillStyle = getComputedStyle(el).backgroundColor;
+        ctx.fillRect(0, 0, 1, 1);
+        return Array.from(ctx.getImageData(0, 0, 1, 1).data);
+      });
+    assert.ok(backdrop.slice(0, 3).every((n) => n < 60) && backdrop[3] > 95);
+    await close(p);
+    console.log("Accent keyboard selection, system theme, persistence and dark overlay passed");
   }
   const page = await fixture(1440, 960, {
     sidebarFavorites: ["overview", "renewals", "servers", "domains", "mail", "docs"],

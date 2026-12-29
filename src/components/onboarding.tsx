@@ -184,7 +184,7 @@ export function Onboarding() {
       ref={dialog}
       onCancel={(e) => e.preventDefault()}
       aria-label={t("首次设置")}
-      className="m-auto max-h-[90vh] w-full max-w-md overflow-y-auto rounded-lg border border-line bg-card p-6 text-ink shadow-float backdrop:bg-ink/40"
+      className="m-auto max-h-[90vh] w-full max-w-md overflow-y-auto rounded-lg border border-line bg-card p-6 text-ink shadow-float backdrop:bg-scrim"
     >
       <LogoMark className="mb-4 size-10" />
       <h1 className="mb-2 text-xl font-semibold">{t("欢迎使用知屿")}</h1>

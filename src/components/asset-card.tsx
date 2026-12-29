@@ -313,7 +313,7 @@ function ProbeNote({ id, error, at }: { id: string; error?: string; at?: string 
   if (busy) {
     return (
       <p className="mt-3 flex items-center gap-1.5 text-2xs text-muted">
-        <Loader2 className="size-3.5 animate-spin text-sky-400" />
+        <Loader2 className="size-3.5 animate-spin text-link" />
         {t("正在采集…")}
       </p>
     );

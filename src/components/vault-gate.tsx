@@ -99,7 +99,7 @@ export function VaultGate() {
         <div className="z-gate fixed inset-0 flex items-center justify-center px-4">
           <Dialog.Overlay
             forceMount
-            className="anim-scrim absolute inset-0 bg-ink/40"
+            className="anim-scrim absolute inset-0 bg-scrim"
             data-shown={shown}
           />
           <Dialog.Content

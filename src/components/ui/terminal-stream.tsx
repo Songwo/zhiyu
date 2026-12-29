@@ -118,7 +118,7 @@ export function TerminalStream({ className }: { className?: string }) {
             <span className="size-2.5 rounded-full bg-[#27C93F]" />
           </div>
           <div className="ml-2 flex items-center gap-1.5 font-mono text-xs text-neutral-300">
-            <Terminal className="size-3.5 text-sky-400" />
+            <Terminal className="size-3.5 text-emerald-300" />
             <span className="font-semibold tracking-wide">zhiyu-telemetry</span>
             <span className="text-neutral-500">--live-stream</span>
           </div>
@@ -135,7 +135,7 @@ export function TerminalStream({ className }: { className?: string }) {
             disabled={refreshing}
             className="flex items-center gap-1 rounded-md bg-white/5 px-2 py-1 text-[11px] text-neutral-300 transition-colors hover:bg-white/10 hover:text-white disabled:opacity-50"
           >
-            <RefreshCw className={cn("size-3", refreshing && "animate-spin text-sky-400")} />
+            <RefreshCw className={cn("size-3", refreshing && "animate-spin text-emerald-300")} />
             <span>{t("巡检测速")}</span>
           </button>
 
@@ -166,7 +166,7 @@ export function TerminalStream({ className }: { className?: string }) {
                   ? "text-amber-400"
                   : log.tone === "error"
                     ? "text-rose-400"
-                    : "text-sky-400";
+                    : "text-emerald-300";
 
             return (
               <div key={log.id} className="log-item flex items-baseline gap-2 py-0.5">

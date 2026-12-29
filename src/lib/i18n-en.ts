@@ -32,6 +32,10 @@ export const EN: Record<string, string> = {
   恢复默认: "Reset",
   底部导航: "Bottom navigation",
   界面主题: "Interface theme",
+  界面配色: "Accent color",
+  松绿: "Pine",
+  石墨: "Graphite",
+  陶土: "Clay",
   "窄屏时显示。点一个位置更换功能，选中已有功能会交换位置。":
     "Shown in narrow windows. Pick a slot to replace its shortcut. Choose another shortcut already on the bar to swap them.",
   "更改第 {0} 个入口，当前为{1}": "Change shortcut {0}, currently {1}",

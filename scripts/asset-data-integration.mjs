@@ -101,6 +101,7 @@ await runIsolatedWorkspaces("data-actions", sample, async ({ page, which, contex
     animations: "disabled",
   });
   stage("Theme previews, active state and compact layout");
+  const accents = settings.getByRole("group", { name: "界面配色", exact: true });
   const themes = settings.locator(".theme-choices");
   const initial = await themes.locator('[aria-pressed="true"]').innerText();
   const before = page.viewportSize();
@@ -116,6 +117,28 @@ await runIsolatedWorkspaces("data-actions", sample, async ({ page, which, contex
     await page.waitForFunction((tone) => document.documentElement.dataset.theme === tone, tone);
     assert.equal(await option.getAttribute("aria-pressed"), "true");
     assert.equal(await themes.locator('[aria-pressed="true"]').count(), 1);
+    // 两个 Web 入口共享外观设置。每种强调色的缩略图都要匹配实际链接色。
+    const colors = new Set();
+    for (const [key, label] of [
+      ["graphite", "石墨"],
+      ["clay", "陶土"],
+      ["pine", "松绿"],
+    ]) {
+      await button(accents, label).click();
+      assert.equal(await page.locator("html").getAttribute("data-accent"), key);
+      assert.equal(await accents.locator('[aria-pressed="true"]').innerText(), label);
+      assert.ok(await accents.evaluate((el) => el.scrollWidth <= el.clientWidth + 1));
+      const [actual, preview] = await themes
+        .locator(".theme-option-on .theme-sample")
+        .evaluate((el) => {
+          const css = getComputedStyle(el);
+          return [css.getPropertyValue("--color-link"), css.getPropertyValue("--sample-accent")];
+        });
+      assert.equal(actual, preview);
+      colors.add(actual);
+    }
+    assert.equal(colors.size, 3);
+    await option.scrollIntoViewIfNeeded();
     assert.ok(await themes.evaluate((el) => el.scrollWidth <= el.clientWidth + 1));
     assert.ok(
       await themes

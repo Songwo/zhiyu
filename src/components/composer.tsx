@@ -511,7 +511,7 @@ function ComposerBody({
     <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center">
       <button
         type="button"
-        className="anim-scrim absolute inset-0 bg-ink/30"
+        className="anim-scrim absolute inset-0 bg-scrim"
         data-shown={shown}
         aria-label={t("关闭")}
         onClick={onClose}

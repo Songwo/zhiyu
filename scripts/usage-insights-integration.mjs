@@ -69,6 +69,7 @@ try {
     const data = {
       sources: [
         { id: "sample-api", name: "示例 API 组织", type: "openai" },
+        { id: "sample-empty", name: "尚未采集的组织", type: "openai" },
         { id: "sample-local", name: "示例 Codex 本机", type: "local" },
         { id: "sample-traffic", name: "示例机场订阅", type: "traffic" },
         { id: "sample-quota", name: "示例订阅账号", type: "quota" },
@@ -317,6 +318,10 @@ try {
   await select("时间范围", "全部历史");
   assert.equal(await rows.count(), 6);
   await select("来源筛选", "示例 Codex 本机");
+  // 来源变化会清除不再适用的模型。用真实空来源覆盖空态，不依赖失效过滤器。
+  assert.equal(await rows.count(), 1);
+  assert.match(await page.getByRole("combobox", { name: "模型筛选" }).innerText(), /全部模型/);
+  await select("来源筛选", "尚未采集的组织");
   await page.getByText("当前筛选没有记录", { exact: true }).waitFor();
   assert.equal(
     await page.getByRole("button", { name: "导出当前筛选", exact: true }).isDisabled(),

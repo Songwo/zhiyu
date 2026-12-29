@@ -11,7 +11,7 @@ export const Route = createRootRoute({
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
       { title: APP_NAME },
-      { name: "theme-color", content: "#0f1419" },
+      { name: "theme-color", content: "#1b1c19" },
       {
         name: "description",
         content: "知屿 — 个人数字资产指挥台。服务器、域名、邮箱、AI 订阅、密钥与证书，一屏尽览。",

@@ -315,7 +315,7 @@ function ReaderBody({ mailbox, close }: { mailbox: Mailbox; close: () => void })
       }}
     >
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-50 bg-ink/40" />
+        <Dialog.Overlay className="fixed inset-0 z-50 bg-scrim" />
         <Dialog.Content
           aria-describedby={undefined}
           className="mail-reader fixed inset-3 z-50 mx-auto flex max-w-6xl flex-col overflow-hidden rounded-lg bg-card text-ink shadow-float sm:inset-6"

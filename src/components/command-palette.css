@@ -1,3 +1,25 @@
+/* 动效仅影响首次呈现，输入、箭头选项和关闭均立即响应。 */
+@media (prefers-reduced-motion: no-preference) {
+  :root[data-motion-mode="full"] .workspace-command-scrim[data-state="open"] {
+    animation: command-dim 120ms ease-out;
+  }
+  :root[data-motion-mode="full"] .workspace-command[data-state="open"] .workspace-command-body {
+    transform-origin: center top;
+    animation: command-open 160ms var(--ease-out-soft);
+  }
+}
+@keyframes command-dim {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes command-open {
+  from {
+    opacity: 0;
+    transform: translateY(-5px) scale(0.992);
+  }
+}
+
 .workspace-command {
   --command-top: min(12dvh, 96px);
   position: fixed;
@@ -22,6 +44,9 @@
 }
 .workspace-command-field > svg {
   color: var(--color-muted);
+}
+.workspace-command-field:focus-within > svg {
+  color: var(--color-link);
 }
 .workspace-command-clear {
   flex: none;
@@ -62,8 +87,9 @@
 }
 .workspace-command-filters button[aria-pressed="true"],
 .workspace-command-expand {
-  color: color-mix(in srgb, var(--color-link) 66%, var(--color-ink));
-  background: color-mix(in srgb, var(--color-link) 12%, var(--color-card));
+  color: var(--active-ink);
+  background: var(--active-bg);
+  font-weight: 600;
 }
 .workspace-command-expand {
   margin-top: 12px;
@@ -81,10 +107,11 @@
   color: var(--color-muted);
 }
 .workspace-command .cmd-group [cmdk-item][data-selected="true"] {
-  background: color-mix(in srgb, var(--color-link) 10%, var(--color-card));
+  background: var(--active-bg);
+  box-shadow: inset 3px 0 0 var(--color-link);
 }
 .workspace-command .cmd-group [data-selected="true"] .command-entry-icon {
-  color: color-mix(in srgb, var(--color-link) 65%, var(--color-ink));
+  color: var(--active-ink);
 }
 .command-entry-return {
   margin-left: auto;
@@ -92,6 +119,7 @@
   visibility: hidden;
 }
 .workspace-command [cmdk-item][data-selected="true"] .command-entry-return {
+  color: var(--active-ink);
   visibility: visible;
 }
 .workspace-command [cmdk-item] .ml-auto + .command-entry-return {

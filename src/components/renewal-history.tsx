@@ -110,7 +110,7 @@ function UndoButton({ id, text, amount }: { id: string; text: string; amount: st
         </Button>
       </AlertDialog.Trigger>
       <AlertDialog.Portal>
-        <AlertDialog.Overlay className="fixed inset-0 z-50 bg-ink/30" />
+        <AlertDialog.Overlay className="fixed inset-0 z-50 bg-scrim" />
         <AlertDialog.Content className="fixed inset-x-4 top-1/2 z-50 mx-auto max-h-[90dvh] max-w-md -translate-y-1/2 overflow-y-auto rounded-xl bg-card p-5 text-ink shadow-float">
           <AlertDialog.Title className="text-lg font-semibold">
             {t("撤销这笔续费标记？")}

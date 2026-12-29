@@ -30,21 +30,21 @@ export interface GraphAppearance {
   overrides: Record<string, string>;
 }
 const RELATION_COLORS: Record<RelationKind, string> = {
-  asset: "#3f6fd8",
-  document: "#9561c8",
-  phone: "#16866f",
+  asset: "#387858",
+  document: "#996789",
+  phone: "#be7437",
 };
 const RESOURCE_COLORS: Record<ResourceKind, string> = {
-  server: "#3f6fd8",
+  server: "#387858",
   domain: "#b06c19",
   mail: "#16866f",
-  secret: "#9561c8",
+  secret: "#996789",
   ai: "#b04c83",
   cert: "#727e19",
-  service: "#287d9c",
+  service: "#7a7864",
   phone: "#b85c35",
-  node: "#596ac0",
-  document: "#9561c8",
+  node: "#8b5b40",
+  document: "#996789",
 };
 export function validGraphColor(value: unknown): value is string {
   return typeof value === "string" && /^#[0-9a-f]{6}$/i.test(value);

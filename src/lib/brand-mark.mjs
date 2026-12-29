@@ -10,10 +10,10 @@ export const BRAND_MARK = {
   pageRight: "M33 34.4C37.8 30 45.4 28.6 54 30.2V41.8C45.4 40.4 38 41.6 33 45.8Z",
   wavePath: "M12.5 51C17.6 48.1 22.8 48.1 28 51S38.4 53.9 43.6 51S50.2 48.9 51.5 48.9",
   sun: { cx: 45.5, cy: 19, r: 5.2 },
-  page: "#3B6FE0",
-  pageShade: "#8DB0F5",
-  waveColor: "#2BB3C0",
-  glow: "#FFB23F",
+  page: "#387858",
+  pageShade: "#90B996",
+  waveColor: "#5E966E",
+  glow: "#E89D36",
 };
 
 /** 输出独立的 SVG 文本（透明背景）。 */

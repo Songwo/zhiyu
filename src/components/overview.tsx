@@ -185,13 +185,14 @@ export function Overview() {
         <AttentionButton>
           <span className="overview-dial" aria-hidden="true">
             <svg viewBox="0 0 100 100" fill="none">
-              <circle cx="50" cy="50" r="45" stroke="var(--color-surface-subtle)" strokeWidth="8" />
+              <circle cx="50" cy="50" r="45" stroke="var(--color-surface-subtle)" strokeWidth="7" />
               <circle
                 cx="50"
                 cy="50"
                 r="45"
                 stroke="var(--attention-tone)"
-                strokeWidth="8"
+                strokeWidth="7"
+                strokeLinecap="round"
                 pathLength="100"
                 strokeDasharray={`${(100 * counts.total) / assetTotal} 100`}
                 transform="rotate(-90 50 50)"

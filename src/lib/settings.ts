@@ -39,6 +39,12 @@ type TerminalAppearance = ReturnType<typeof normalizeTerminalAppearance>;
 
 export type ThemeChoice = "system" | "light" | "dark";
 export type ResolvedTheme = "light" | "dark";
+export const ACCENTS = ["pine", "graphite", "clay"] as const;
+export type Accent = (typeof ACCENTS)[number];
+
+function readAccent(value: unknown): Accent {
+  return ACCENTS.find((key) => key === value) ?? "pine";
+}
 
 interface SettingsState {
   autoLoadMailImages: boolean;
@@ -83,6 +89,8 @@ interface SettingsState {
   language: LocaleChoice;
   setLanguage: (language: LocaleChoice) => void;
   theme: ThemeChoice;
+  accent: Accent;
+  setAccent: (accent: Accent) => void;
   /** What `theme` currently resolves to — "system" follows the OS. */
   resolved: ResolvedTheme;
   setTheme: (theme: ThemeChoice) => void;
@@ -197,6 +205,8 @@ export const useSettings = create<SettingsState>()(
       language: "system",
       setLanguage: (language) => set({ language }),
       theme: "system",
+      accent: "pine",
+      setAccent: (accent) => set({ accent: readAccent(accent) }),
       resolved: "light",
       setTheme: (theme) => set({ theme, resolved: resolveTheme(theme) }),
       setResolved: (resolved) => set({ resolved }),
@@ -211,6 +221,7 @@ export const useSettings = create<SettingsState>()(
       partialize: (s) =>
         ({
           theme: s.theme,
+          accent: s.accent,
           autoLoadMailImages: s.autoLoadMailImages,
           motionMode: s.motionMode,
           terminalAppearance: s.terminalAppearance,
@@ -236,6 +247,7 @@ export const useSettings = create<SettingsState>()(
         return {
           ...current,
           ...saved,
+          accent: readAccent(saved?.accent),
           autoLoadMailImages: saved?.autoLoadMailImages === true,
           motionMode: normalizeMotionMode(saved?.motionMode),
           graphAppearance: normalizeGraphAppearance(saved?.graphAppearance),
@@ -313,7 +325,9 @@ export function startThemeSync(): () => void {
   if (typeof window === "undefined") return () => {};
 
   const apply = () => {
-    const resolved = resolveTheme(useSettings.getState().theme);
+    const { theme, accent } = useSettings.getState();
+    const resolved = resolveTheme(theme);
+    document.documentElement.dataset.accent = accent;
     document.documentElement.dataset.theme = resolved;
     // Native form controls, scrollbars and the window background follow this.
     document.documentElement.style.colorScheme = resolved;
@@ -325,7 +339,9 @@ export function startThemeSync(): () => void {
   apply();
   const media = window.matchMedia(DARK_QUERY);
   media.addEventListener("change", apply);
-  const unsubscribe = useSettings.subscribe(apply);
+  const unsubscribe = useSettings.subscribe((next, previous) => {
+    if (next.theme !== previous.theme || next.accent !== previous.accent) apply();
+  });
 
   return () => {
     media.removeEventListener("change", apply);

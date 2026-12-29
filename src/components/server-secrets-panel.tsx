@@ -196,7 +196,7 @@ export function ServerSecretsPanel({ server }: { server: Server }) {
                   <div className="flex items-center gap-2">
                     <span className="font-mono text-xs font-semibold text-ink">{item.key}</span>
                     {isVaultLinked && (
-                      <span className="inline-flex items-center gap-0.5 rounded-full border border-sky-500/30 bg-sky-500/10 px-1.5 py-0.2 text-[9px] text-sky-400 font-mono">
+                      <span className="inline-flex items-center gap-0.5 rounded-full border border-link/30 bg-link/10 px-1.5 py-0.2 text-[9px] text-link font-mono">
                         <Link2 className="size-2.5" />
                         VAULT
                       </span>

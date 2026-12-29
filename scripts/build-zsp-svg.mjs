@@ -157,15 +157,15 @@ export function buildSvg(storyboard) {
 <title id="t">知屿桌面版与网页版同步（ZSP）的配对与同步流程动画</title>
 <desc id="d">桌面版和网页版用一次性配对码配对，之后每次同步互相认证并加密；重放、篡改、冒充、回滚都会被拒绝。完整说明见 docs/SYNC.md。</desc>
 <style>
-svg{--bg:#ffffff;--ink:#1b2232;--muted:#5b6478;--line:rgba(27,34,50,.22);--blue:#3b6fe0;--blue-soft:#e5edff;--teal:#138a96;--amber:#ffb23f;--red:#e5484d;--chip:#f3f4f7;--ok:#1a8a5b;font-family:Inter,"Segoe UI","PingFang SC","Microsoft YaHei","Noto Sans CJK SC",system-ui,sans-serif}
-@media (prefers-color-scheme:dark){svg{--bg:#1b1d22;--ink:#eef0f5;--muted:#a2a8b6;--line:rgba(255,255,255,.25);--blue:#5b87f0;--blue-soft:rgba(91,135,240,.18);--teal:#35b6c2;--chip:#272a31;--ok:#47c98f}}
+svg{--bg:#ffffff;--ink:#22231f;--muted:#61635b;--line:rgba(37,39,28,.22);--accent:#245c40;--accent-soft:#e5ede7;--secondary:#8a462c;--amber:#d99335;--red:#b43234;--chip:#f4f5f1;--ok:#1a8a5b;font-family:Inter,"Segoe UI","PingFang SC","Microsoft YaHei","Noto Sans CJK SC",system-ui,sans-serif}
+@media (prefers-color-scheme:dark){svg{--bg:#21221f;--ink:#f1f2ec;--muted:#b4b7ad;--line:rgba(255,255,255,.25);--accent:#a4dcb9;--red:#ffafa3;--accent-soft:rgba(164,220,185,.18);--chip:#2b2d27;--ok:#75c49c}}
 .bg{fill:var(--bg)}.title{font-size:22px;font-weight:700;fill:var(--ink)}.why{font-size:15px;fill:var(--muted)}
 .muted{fill:var(--muted)}.small{font-size:13px}.pill{font-size:13px;fill:var(--muted)}
 .wire{stroke:var(--line);stroke-width:2;stroke-dasharray:6 6;fill:none}
-.ico-bg{fill:var(--blue-soft)}.ico{fill:none;stroke:var(--blue);stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.ico-bg{fill:var(--accent-soft)}.ico{fill:none;stroke:var(--accent);stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
 .name{font-size:17px;font-weight:700;fill:var(--ink)}
 .chip{fill:var(--chip);stroke:var(--line);stroke-width:1}.chip.ok{stroke:var(--ok)}.chip-t{font-size:13px;fill:var(--muted)}.chip-t.ok{fill:var(--ok)}
-.pk-bg{fill:var(--blue)}.pk-enc{fill:var(--teal)}.human{fill:var(--amber)}.pk-evil{fill:var(--red)}
+.pk-bg{fill:#245c40}.pk-enc{fill:var(--secondary)}.human{fill:var(--amber)}.pk-evil{fill:#b43234}
 .pk{font-size:13px;fill:#fff}.human+.pk{fill:#3a2a00}.lock{font-size:12px}
 .evil-bg{fill:rgba(229,72,77,.14)}.evil{font-size:30px;fill:var(--red)}
 .res{fill:rgba(229,72,77,.12)}.res-t{font-size:14px;font-weight:700;fill:var(--red)}

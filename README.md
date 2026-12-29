@@ -7,9 +7,9 @@
 <p align="center">连接文档、账号与数字资产的个人工作空间。<br />主机、域名、证书、邮箱、AI 订阅、号码、密钥和运维文档，彼此相连，有处安放。</p>
 
 <p align="center">
-  <a href="https://github.com/Songwo/zhiyu/releases/latest"><img alt="最新版本" src="https://img.shields.io/github/v/release/Songwo/zhiyu?label=%E6%9C%80%E6%96%B0%E7%89%88%E6%9C%AC&color=3b6fe0" /></a>
-  <a href="https://github.com/Songwo/zhiyu/releases"><img alt="下载量" src="https://img.shields.io/github/downloads/Songwo/zhiyu/total?label=%E4%B8%8B%E8%BD%BD&color=2bb3c0" /></a>
-  <a href="LICENSE"><img alt="MIT License" src="https://img.shields.io/github/license/Songwo/zhiyu?color=ffb23f" /></a>
+  <a href="https://github.com/Songwo/zhiyu/releases/latest"><img alt="最新版本" src="https://img.shields.io/github/v/release/Songwo/zhiyu?label=%E6%9C%80%E6%96%B0%E7%89%88%E6%9C%AC&color=387858" /></a>
+  <a href="https://github.com/Songwo/zhiyu/releases"><img alt="下载量" src="https://img.shields.io/github/downloads/Songwo/zhiyu/total?label=%E4%B8%8B%E8%BD%BD&color=5e966e" /></a>
+  <a href="LICENSE"><img alt="MIT License" src="https://img.shields.io/github/license/Songwo/zhiyu?color=e89d36" /></a>
   <a href="https://github.com/Songwo/zhiyu/stargazers"><img alt="Stars" src="https://img.shields.io/github/stars/Songwo/zhiyu?style=social" /></a>
 </p>
 
@@ -36,6 +36,7 @@
 
 ### 1.17.14
 
+- **界面配色**可在「系统设置 → 外观」选择松绿、石墨或陶土，支持浅色、深色和跟随系统。按 `Ctrl / ⌘ + K` 搜索「配色」即可直达，选择保存在本机。
 - **桌面侧栏**默认显示资产总览、费用与续费、邮箱和文档资产。点「常用入口」旁的加号或「全部功能」，用星标添加或移除页面，点「调整顺序」排列常用项。设置自动保存在本机。
 - **关系图**：切换范围和打开资源更直接。短窗口的底部工具栏可见，桌面版支持进入和退出关系图全屏。
 - **启动与包体**：模型客户端按需加载，桌面包移除 SDK 开发源码和调试映射。详见 [1.17.14 发布说明](docs/releases/v1.17.14.md)。Mac 未签名、未公证。

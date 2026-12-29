@@ -1,32 +1,35 @@
-/* 知屿产品主页：与应用同一套中性灰底、白卡与品牌色（书页蓝、朝阳橙、海浪青）。 */
+/* 知屿产品主页：与应用同一套暖灰底色、松绿强调色与琥珀色提示。 */
 :root {
   --bg: #f7f6f2;
   --card: #ffffff;
-  --ink: #1b2232;
-  --muted: #5b6478;
-  --subtle: #8a91a1;
-  --line: rgba(27, 34, 50, 0.09);
-  --blue: #3b6fe0;
-  --blue-soft: #e5edff;
-  --amber: #ffb23f;
-  --teal: #2bb3c0;
-  --violet: #6d5ce6;
-  --shadow-card: 0 1px 2px rgba(27, 34, 50, 0.05), 0 0 0 1px rgba(27, 34, 50, 0.05),
-    0 12px 32px -18px rgba(27, 34, 50, 0.22);
-  --shadow-float: 0 2px 6px rgba(27, 34, 50, 0.06), 0 0 0 1px rgba(27, 34, 50, 0.06),
-    0 40px 80px -40px rgba(27, 34, 50, 0.45);
+  --ink: #22231f;
+  --muted: #61635b;
+  --subtle: #696c62;
+  --line: rgba(37, 39, 28, 0.09);
+  --accent: #245c40;
+  --accent-soft: #e5ede7;
+  --amber: #d99335;
+  --secondary: #5e966e;
+  --plum: #946883;
+  --shadow-card: 0 1px 2px rgba(37, 39, 28, 0.05), 0 0 0 1px rgba(37, 39, 28, 0.05),
+    0 12px 32px -18px rgba(37, 39, 28, 0.22);
+  --shadow-float: 0 2px 6px rgba(37, 39, 28, 0.06), 0 0 0 1px rgba(37, 39, 28, 0.06),
+    0 40px 80px -40px rgba(37, 39, 28, 0.45);
   --ease: cubic-bezier(0.16, 1, 0.3, 1);
   color-scheme: light dark;
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #121316;
-    --card: #1b1d22;
-    --ink: #eef0f5;
-    --muted: #a2a8b6;
-    --subtle: #7b8191;
+    --bg: #151613;
+    --card: #21221f;
+    --ink: #f1f2ec;
+    --muted: #b4b7ad;
+    --subtle: #a2a69a;
     --line: rgba(255, 255, 255, 0.08);
-    --blue-soft: rgba(91, 135, 240, 0.16);
+    --accent: #a4dcb9;
+    --accent-soft: rgba(164, 220, 185, 0.16);
+    --secondary: #a6c7aa;
+    --plum: #cea8c9;
     --shadow-card: 0 0 0 1px rgba(255, 255, 255, 0.07), 0 16px 36px -20px rgba(0, 0, 0, 0.8);
     --shadow-float: 0 0 0 1px rgba(255, 255, 255, 0.08), 0 40px 90px -40px rgba(0, 0, 0, 0.9);
   }
@@ -146,43 +149,6 @@ nav a:hover {
   overflow: hidden;
   padding: 72px 0 40px;
 }
-.hero-glow span {
-  position: absolute;
-  z-index: -1;
-  width: 520px;
-  height: 520px;
-  border-radius: 50%;
-  filter: blur(80px);
-  opacity: 0.55;
-  animation: drift 24s ease-in-out infinite alternate;
-}
-.hero-glow span:nth-child(1) {
-  top: -220px;
-  left: -120px;
-  background: #c9d9ff;
-}
-.hero-glow span:nth-child(2) {
-  top: -160px;
-  right: -140px;
-  background: #ffe1b0;
-  animation-duration: 28s;
-}
-.hero-glow span:nth-child(3) {
-  top: 260px;
-  left: 40%;
-  background: #c4eef0;
-  animation-duration: 32s;
-}
-@media (prefers-color-scheme: dark) {
-  .hero-glow span {
-    opacity: 0.16;
-  }
-}
-@keyframes drift {
-  to {
-    transform: translate3d(40px, 30px, 0) scale(1.08);
-  }
-}
 .hero-copy {
   text-align: center;
 }
@@ -202,8 +168,8 @@ nav a:hover {
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: var(--teal);
-  box-shadow: 0 0 0 4px color-mix(in oklab, var(--teal) 22%, transparent);
+  background: var(--secondary);
+  box-shadow: 0 0 0 4px color-mix(in oklab, var(--secondary) 22%, transparent);
 }
 h1 {
   margin: 0;
@@ -213,10 +179,7 @@ h1 {
 }
 h1 em {
   font-style: normal;
-  background: linear-gradient(100deg, var(--blue), var(--teal) 70%, var(--amber));
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
+  color: var(--accent);
 }
 .intro {
   max-width: 640px;
@@ -251,7 +214,7 @@ h1 em {
 .button.primary {
   background: var(--ink);
   color: var(--bg);
-  box-shadow: 0 16px 32px -16px rgba(27, 34, 50, 0.7);
+  box-shadow: 0 16px 32px -16px rgba(37, 39, 28, 0.7);
 }
 .fine {
   margin-top: 14px;
@@ -282,7 +245,7 @@ h1 em {
 }
 .eyebrow {
   margin: 0 0 10px;
-  color: var(--blue);
+  color: var(--accent);
   font-size: 13px;
   font-weight: 700;
   letter-spacing: 0.12em;
@@ -305,6 +268,7 @@ h2 {
   width: 100%;
   border-radius: 20px;
   background: #000;
+  color: #fff;
   box-shadow: var(--shadow-float);
 }
 .video-frame figcaption {
@@ -356,32 +320,32 @@ h2 {
   height: 6px;
   margin-top: 10px;
   border-radius: 50%;
-  background: var(--tone, var(--blue));
+  background: var(--tone, var(--accent));
 }
 .tag {
   display: inline-flex;
   padding: 4px 12px;
   border-radius: 999px;
   background: color-mix(in oklab, var(--tone) 13%, transparent);
-  color: var(--tone);
+  color: color-mix(in srgb, var(--tone) 56%, var(--ink));
   font-size: 13px;
   font-weight: 700;
 }
-.tag-blue,
-.feature:has(.tag-blue) {
-  --tone: var(--blue);
+.tag-accent,
+.feature:has(.tag-accent) {
+  --tone: var(--accent);
 }
 .tag-amber,
 .feature:has(.tag-amber) {
   --tone: #e08a1f;
 }
-.tag-violet,
-.feature:has(.tag-violet) {
-  --tone: var(--violet);
+.tag-plum,
+.feature:has(.tag-plum) {
+  --tone: var(--plum);
 }
-.tag-teal,
-.feature:has(.tag-teal) {
-  --tone: #1f9aa6;
+.tag-secondary,
+.feature:has(.tag-secondary) {
+  --tone: var(--secondary);
 }
 .feature .shot img {
   transition: transform 0.6s var(--ease);
@@ -416,7 +380,7 @@ h2 {
   box-shadow: var(--shadow-card);
 }
 .release-meta h2 span {
-  color: var(--blue);
+  color: var(--accent);
 }
 .release-meta p {
   color: var(--muted);
@@ -425,7 +389,7 @@ h2 {
   margin-top: 16px;
 }
 .text-link {
-  color: var(--blue);
+  color: var(--accent);
   font-weight: 600;
   text-decoration: none;
 }
@@ -454,7 +418,7 @@ h2 {
   font-size: 14px;
 }
 .primary-option {
-  background: var(--blue-soft);
+  background: var(--accent-soft);
 }
 .release-links {
   display: flex;
@@ -607,7 +571,7 @@ nav a[aria-current="page"] {
   font-size: 14px;
 }
 .guide-search input:focus-visible {
-  outline: 2px solid var(--blue);
+  outline: 2px solid var(--accent);
   outline-offset: 1px;
 }
 .guide-toc nav {
@@ -629,8 +593,8 @@ nav a[aria-current="page"] {
   border-radius: 8px;
 }
 .guide-toc nav a[aria-current] {
-  background: var(--blue-soft);
-  color: var(--blue);
+  background: var(--accent-soft);
+  color: var(--accent);
   font-weight: 600;
 }
 .guide-content {
@@ -666,7 +630,7 @@ nav a[aria-current="page"] {
   padding-left: 22px;
 }
 .guide-steps li::marker {
-  color: var(--blue);
+  color: var(--accent);
   font-weight: 700;
 }
 .guide-tip {

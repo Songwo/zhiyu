@@ -23,6 +23,79 @@
     min-height: 40px;
   }
 }
+.accent-choices {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 10px;
+}
+.accent-choices button {
+  --swatch: var(--accent-day);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  min-width: 0;
+  min-height: 44px;
+  padding: 6px;
+  color: var(--color-ink);
+  font-size: 13px;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+  border-radius: var(--radius-sm);
+  box-shadow: inset 0 0 0 1px var(--color-line-strong);
+  transition:
+    background-color var(--dur-fast),
+    box-shadow var(--dur-fast);
+}
+:root[data-theme="dark"] .accent-choices button {
+  --swatch: var(--accent-night);
+}
+.accent-choices button:hover {
+  box-shadow: inset 0 0 0 1px var(--swatch);
+}
+.accent-choices button[aria-pressed="true"] {
+  box-shadow: inset 0 0 0 2px var(--swatch);
+  background: var(--active-bg);
+  color: var(--active-ink);
+  font-weight: 650;
+}
+.accent-choices button span {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 20px;
+  height: 20px;
+  background-color: var(--swatch);
+  color: var(--color-card);
+  border-radius: 50%;
+}
+.accent-choices button svg {
+  width: 14px;
+  height: 14px;
+}
+@container settings-pane (max-width: 350px) {
+  .accent-choices {
+    gap: 6px;
+  }
+  .accent-choices button {
+    flex-direction: column;
+    font-size: 12px;
+    gap: 5px;
+    padding-inline: 2px;
+  }
+}
+@container settings-pane (max-width: 220px) {
+  .accent-choices {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .accent-choices button {
+    flex-direction: row;
+    justify-content: start;
+    padding-inline: 10px;
+    gap: 9px;
+  }
+}
 .theme-choices {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -52,12 +125,13 @@
   overflow: hidden;
 }
 .theme-sample {
-  --sample-bg: #f5f7fb;
+  --sample-bg: #f8f8f5;
   --sample-card: #fff;
-  --sample-line: #d3ddeb;
-  --sample-text: #354865;
-  --sample-action: #3365dc;
-  background: #e4ebf6;
+  --sample-line: #dadbd3;
+  --sample-text: #444740;
+  --sample-action: #262823;
+  --sample-accent: var(--accent-day);
+  background: #e9eae4;
   grid-area: 1 / 1;
   display: grid;
   place-items: end center;
@@ -65,12 +139,13 @@
   padding: 4% 5% 0;
 }
 .theme-sample[data-tone="dark"] {
-  --sample-bg: #0d1420;
-  --sample-card: #172233;
-  --sample-line: #354865;
-  --sample-text: #e8effb;
-  --sample-action: #80a8ff;
-  background: #26364f;
+  --sample-bg: #151613;
+  --sample-card: #21221f;
+  --sample-line: #444740;
+  --sample-text: #f1f2ec;
+  --sample-action: #f0f1e9;
+  --sample-accent: var(--accent-night);
+  background: #33352f;
 }
 .theme-sample + .theme-sample {
   clip-path: inset(0 0 0 50%);

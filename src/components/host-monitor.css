@@ -1,12 +1,8 @@
-/* 主机监控：网页版专用。系列色取分类调色板第 1、2 位（蓝 / 橙），浅色与深色分别校验过。 */
+/* 主机监控与其他用量图表使用同一对系列色。 */
 :root {
-  --host-a: #2a78d6;
-  --host-b: #eb6834;
+  --host-a: var(--chart-primary);
+  --host-b: var(--chart-secondary);
   --host-ease: cubic-bezier(0.22, 1, 0.36, 1);
-}
-:root[data-theme="dark"] {
-  --host-a: #3987e5;
-  --host-b: #d95926;
 }
 
 .host-page {

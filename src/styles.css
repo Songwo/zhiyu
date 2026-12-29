@@ -342,7 +342,7 @@
 }
 
 .mail-folder-blue {
-  --mail-folder-color: #477dc8;
+  --mail-folder-color: var(--color-link);
 }
 .mail-folder-green {
   --mail-folder-color: var(--color-ok);
@@ -587,6 +587,23 @@
 @source "./";
 @source "../electron/renderer";
 
+/* 强调色与明暗模式独立。设置中的色样和缩略图也从这里取值。 */
+:root,
+[data-swatch="pine"] {
+  --accent-day: #245c40;
+  --accent-night: #a4dcb9;
+}
+:root[data-accent="graphite"],
+[data-swatch="graphite"] {
+  --accent-day: #393c36;
+  --accent-night: #e3e6dd;
+}
+:root[data-accent="clay"],
+[data-swatch="clay"] {
+  --accent-day: #8a462c;
+  --accent-night: #f4b496;
+}
+
 @theme {
   /* 中性灰阶 + Inter：拉丁字符与数字用 Inter，中文回落到系统黑体。 */
   --font-sans:
@@ -596,22 +613,24 @@
     "JetBrains Mono", ui-monospace, "Cascadia Code", "SF Mono", Menlo, Consolas,
     "Microsoft YaHei UI", monospace;
 
-  /* chrome 是窗口与侧栏的底色；canvas 是主面板内的页面底色；card 是浮于页面之上的白卡。 */
-  --color-chrome: #fbfcfe;
-  --color-canvas: #f5f7fb;
-  --color-sidebar: #fbfcfe;
+  /* 暖灰控制窗口层次，松绿用于可交互内容。状态色只标记资产状态。 */
+  /* 遮罩始终压暗背景，不跟随文字在夜间反相。 */
+  --color-scrim: rgb(31 33 25 / 30%);
+  --color-chrome: #f2f2ee;
+  --color-canvas: #f8f8f5;
+  --color-sidebar: #f2f2ee;
   --color-card: #ffffff;
-  --color-ink: #19243a;
-  --color-muted: #56667d;
-  --color-subtle: #5d6d84;
-  --color-line: #e5eaf2;
-  --color-line-strong: #d6deea;
-  --color-selected: #e8eef8;
-  --color-banner: #faf7ee;
-  --color-ok: #1e9e68;
-  --color-warn: #e09f1f;
-  --color-crit: #e5484d;
-  --color-link: #2c5dc5;
+  --color-ink: #22231f;
+  --color-muted: #61635b;
+  --color-subtle: #696c62;
+  --color-line: #e8e8e2;
+  --color-line-strong: #dadbd3;
+  --color-selected: #e9eae4;
+  --color-banner: #fcf6e9;
+  --color-ok: #328362;
+  --color-warn: #ca821e;
+  --color-crit: #cf5145;
+  --color-link: var(--accent-day);
   --color-glass: rgba(20, 20, 18, 0.72);
   --color-glass-border: rgba(255, 255, 255, 0.14);
   --color-term: #d7dbdf;
@@ -619,13 +638,13 @@
   --radius-xs: 6px;
   --radius-sm: 10px;
   --radius-md: 12px;
-  --radius-lg: 16px;
-  --radius-xl: 20px;
+  --radius-lg: 14px;
+  --radius-xl: 16px;
   --radius-2xl: 24px;
 
-  --shadow-card: 0 0 0 1px #e1e7f0, 0 3px 6px -4px rgb(23 43 77 / 9%);
-  --shadow-card-hover: 0 0 0 1px #c7d5e9, 0 10px 24px -12px rgb(21 52 103 / 20%);
-  --shadow-float: 0 0 0 1px rgb(29 52 97 / 6%), 0 24px 72px -16px rgb(15 36 78 / 26%);
+  --shadow-card: 0 0 0 1px var(--color-line), 0 2px 4px -2px rgb(37 39 28 / 8%);
+  --shadow-card-hover: 0 0 0 1px var(--color-line-strong), 0 8px 20px -10px rgb(37 39 28 / 16%);
+  --shadow-float: 0 0 0 1px rgb(37 39 28 / 9%), 0 24px 72px -16px rgb(37 39 28 / 22%);
   --shadow-raised: 0 0 0 1px rgba(20, 20, 18, 0.07), 0 1px 2px rgba(20, 20, 18, 0.06);
 
   --text-2xs: 0.75rem;
@@ -662,20 +681,21 @@
    rather than a photographic negative of it. Shadows stop doing the work at
    this luminance, so the tokens lean on a hairline ring instead. */
 :root[data-theme="dark"] {
-  --color-chrome: #111927;
-  --color-canvas: #0d1420;
-  --color-sidebar: #111927;
-  --color-card: #172233;
-  --color-ink: #e8effb;
-  --color-muted: #a9b9ce;
-  --color-subtle: #91a4be;
-  --color-line: #253346;
-  --color-line-strong: #34445e;
-  --color-selected: #22324a;
+  --color-scrim: rgb(0 0 0 / 56%);
+  --color-chrome: #1b1c19;
+  --color-canvas: #151613;
+  --color-sidebar: #1b1c19;
+  --color-card: #21221f;
+  --color-ink: #f1f2ec;
+  --color-muted: #b4b7ad;
+  --color-subtle: #a2a69a;
+  --color-line: #343630;
+  --color-line-strong: #444740;
+  --color-selected: #33352f;
   --color-banner: #23211a;
-  --color-ok: #3dd68c;
-  --color-warn: #f2b84b;
-  --color-crit: #ff6369;
+  --color-ok: #6bc59a;
+  --color-warn: #f0b761;
+  --color-crit: #fa8879;
   --color-glass: rgba(10, 10, 9, 0.8);
   --color-glass-border: rgba(255, 255, 255, 0.1);
 
@@ -683,6 +703,17 @@
   --shadow-card-hover: 0 0 0 1px rgba(255, 255, 255, 0.1), 0 10px 28px -10px rgba(0, 0, 0, 0.7);
   --shadow-float: 0 0 0 1px rgba(255, 255, 255, 0.08), 0 28px 70px -18px rgba(0, 0, 0, 0.8);
   --shadow-raised: 0 0 0 1px rgba(255, 255, 255, 0.08), 0 1px 2px rgba(0, 0, 0, 0.5);
+}
+
+/* Web 首屏先按系统显示加载页。设置就绪时由 data-theme 接管。 */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) {
+    color-scheme: dark;
+    --color-chrome: #1b1c19;
+    --color-canvas: #151613;
+    --color-ink: #f1f2ec;
+    --color-muted: #b4b7ad;
+  }
 }
 
 /* The status chips are mixed against white in the light theme; against a dark
@@ -710,6 +741,7 @@
 
 @layer base {
   html {
+    accent-color: var(--color-link);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
@@ -748,7 +780,7 @@
   }
 
   :focus-visible {
-    outline: 2px solid color-mix(in oklab, var(--color-ink) 55%, transparent);
+    outline: 2px solid var(--color-border-focus);
     outline-offset: 2px;
   }
 
@@ -2053,40 +2085,47 @@ p {
 
 :root {
   /* ========== 界面表面阶梯 (Surface Hierarchy) ========== */
-  --action-fill: #2e60d2;
-  --action-hover: #244fb8;
+  --action-fill: #262823;
+  --action-hover: #3b4037;
   --action-text: #ffffff;
-  --active-bg: #e9f0ff;
-  --active-ink: #234fba;
-  --attention-tone: #ea9c23;
-  --color-surface: #f2f5fa;
-  --color-surface-subtle: #e8edf5;
-  --color-surface-card: #ffffff;
-  --color-code-bg: #f2f5fa;
+  --active-bg: color-mix(in srgb, var(--color-link) 12%, var(--color-card));
+  --active-ink: var(--color-link);
+  --attention-tone: #cc832d;
+  /* 业务图表以固定顺序区分数据，独立于警告、错误与操作按钮。 */
+  --chart-primary: #3f7859;
+  --chart-secondary: #b26b32;
+  --chart-olive: #83813a;
+  --chart-rose: #a75963;
+  --chart-plum: #87607d;
+  --chart-stone: #72756c;
+  --color-surface: #f4f5f1;
+  --color-surface-subtle: #eaece5;
+  --color-surface-card: var(--color-card);
+  --color-code-bg: var(--color-surface);
   --color-terminal-bg: #0d0d0d;
   --color-terminal-text: #e0e0e0;
 
   /* ========== 边框与分割线 (Borders) ========== */
   --color-border-subtle: rgba(20, 20, 18, 0.08);
   --color-border-hover: rgba(20, 20, 18, 0.18);
-  --color-border-focus: #1b1b19;
+  --color-border-focus: var(--color-link);
 
   /* ========== 状态语义色 (Semantic Status Colors) ========== */
-  --color-success: #137333;
-  --color-success-bg: #e6f4ea;
+  --color-success: #236342;
+  --color-success-bg: #e6f2e9;
   --color-success-border: #ceead6;
 
-  --color-warning: #90570a;
+  --color-warning: #865109;
   --color-warning-bg: #fef7e0;
   --color-warning-border: #feefc3;
 
-  --color-danger: #c5221f;
-  --critical-ink: #a62137;
+  --color-danger: #ac372c;
+  --critical-ink: #a7352b;
   --color-danger-bg: #fce8e6;
   --color-danger-border: #fad2cf;
 
-  --color-info: #0285ff;
-  --color-info-bg: #e8f0fe;
+  --color-info: var(--color-link);
+  --color-info-bg: var(--active-bg);
 
   --color-mock: #7b1fa2;
   --color-mock-bg: #f3e8fd;
@@ -2095,28 +2134,33 @@ p {
   /* ========== 阴影与圆角 (Shadows & Radii) ========== */
   --shadow-popover: 0 0 0 1px rgba(20, 20, 18, 0.06), 0 16px 40px -8px rgba(20, 20, 18, 0.18);
   --shadow-modal: 0 0 0 1px rgba(20, 20, 18, 0.06), 0 32px 80px -20px rgba(20, 20, 18, 0.32);
-  --shadow-focus-ring: 0 0 0 3px rgba(20, 20, 18, 0.08);
+  --shadow-focus-ring: 0 0 0 3px color-mix(in srgb, var(--color-link) 13%, transparent);
   --radius-pill: 9999px;
 }
 
 :root[data-theme="dark"] {
-  --color-link: #91b6ff;
-  --action-fill: #96baff;
-  --action-hover: #aecaff;
-  --action-text: #101e37;
-  --active-bg: #22395f;
-  --active-ink: #a9c8ff;
-  --attention-tone: #f8b94a;
-  --color-surface: #1e2b40;
-  --color-surface-subtle: #28384f;
-  --color-surface-card: #172233;
-  --color-code-bg: #121d2e;
+  --color-link: var(--accent-night);
+  --action-fill: #f0f1e9;
+  --action-hover: #ffffff;
+  --action-text: #20221d;
+  --active-bg: color-mix(in srgb, var(--color-link) 15%, var(--color-card));
+  --attention-tone: #e6a656;
+  --chart-primary: #86c29e;
+  --chart-secondary: #eab077;
+  --chart-olive: #c1c47b;
+  --chart-rose: #ed989f;
+  --chart-plum: #cea8c9;
+  --chart-stone: #a9afa2;
+  --color-surface: #2b2d27;
+  --color-surface-subtle: #373a33;
+  --color-surface-card: var(--color-card);
+  --color-code-bg: #191a17;
   --color-terminal-bg: #090b0d;
   --color-terminal-text: #e6ebef;
 
   --color-border-subtle: rgba(255, 255, 255, 0.08);
   --color-border-hover: rgba(255, 255, 255, 0.24);
-  --color-border-focus: #ececea;
+  --color-border-focus: var(--color-link);
 
   --color-success: #34d399;
   --color-success-bg: rgba(16, 185, 129, 0.14);
@@ -2127,12 +2171,12 @@ p {
   --color-warning-border: rgba(245, 158, 11, 0.28);
 
   --color-danger: #f87171;
-  --critical-ink: #ffacb7;
+  --critical-ink: #ffafa3;
   --color-danger-bg: rgba(239, 68, 68, 0.14);
   --color-danger-border: rgba(239, 68, 68, 0.28);
 
-  --color-info: #38bdf8;
-  --color-info-bg: rgba(56, 189, 248, 0.14);
+  --color-info: var(--color-link);
+  --color-info-bg: var(--active-bg);
 
   --color-mock: #c084fc;
   --color-mock-bg: rgba(192, 132, 252, 0.14);
@@ -2140,7 +2184,6 @@ p {
 
   --shadow-popover: 0 16px 40px rgba(0, 0, 0, 0.65), 0 2px 8px rgba(0, 0, 0, 0.3);
   --shadow-modal: 0 24px 64px rgba(0, 0, 0, 0.85);
-  --shadow-focus-ring: 0 0 0 3px rgba(255, 255, 255, 0.12);
 }
 
 /* ----------------------------------------------------------- IoToken 按钮 */
@@ -2234,7 +2277,7 @@ p {
   background: linear-gradient(
     135deg,
     var(--color-ink) 0%,
-    color-mix(in srgb, var(--color-ink) 85%, #2a333f) 100%
+    color-mix(in srgb, var(--color-ink) 85%, var(--color-muted)) 100%
   );
   color: var(--color-card);
   border: 1px solid rgba(255, 255, 255, 0.15);
@@ -2483,8 +2526,8 @@ p {
   border-radius: 50%;
   background: radial-gradient(
     circle,
-    rgba(2, 133, 255, 0.04) 0%,
-    rgba(0, 186, 124, 0.02) 50%,
+    color-mix(in srgb, var(--color-link) 4%, transparent) 0%,
+    color-mix(in srgb, var(--color-link) 2%, transparent) 50%,
     transparent 70%
   );
   filter: blur(50px);
@@ -2962,7 +3005,7 @@ p {
   position: fixed;
   inset: 0;
   z-index: 50;
-  background: color-mix(in srgb, var(--color-ink) 30%, transparent);
+  background: var(--color-scrim);
 }
 .editor-dialog {
   position: fixed;
@@ -4271,12 +4314,6 @@ p {
 }
 
 /* -------------------------------------------------------------- 弹层通用 */
-.anim-scrim {
-  background-color: rgba(20, 20, 18, 0.28);
-}
-:root[data-theme="dark"] .anim-scrim {
-  background-color: rgba(0, 0, 0, 0.5);
-}
 .ui-select-content {
   border-radius: 12px;
   box-shadow: var(--shadow-popover);
@@ -5302,7 +5339,7 @@ p {
 }
 :root[data-theme="dark"] .quick-tile-icon {
   color: #7fd1a8;
-  background: color-mix(in oklab, #3dd68c 12%, var(--color-card));
+  background: color-mix(in oklab, #6bc59a 12%, var(--color-card));
 }
 .quick-tile-icon svg {
   width: 17px;
@@ -5401,7 +5438,7 @@ p {
   font-weight: 500;
 }
 :root[data-theme="dark"] .page-meta-warn {
-  color: #f2b84b;
+  color: #f0b761;
 }
 .overview-layout {
   padding-top: 28px;
@@ -6019,20 +6056,20 @@ p {
    续费日历
    ========================================================================== */
 :root {
-  --kind-server: #2f8f6b;
-  --kind-domain: #d08a2e;
-  --kind-cert: #3a8fd0;
-  --kind-ai: #7a62e6;
-  --kind-service: #1f9aa0;
-  --kind-phone: #d9587a;
+  --kind-server: #37805e;
+  --kind-domain: #be7925;
+  --kind-cert: #83833c;
+  --kind-ai: #946883;
+  --kind-service: #5d7061;
+  --kind-phone: #bf5946;
 }
 :root[data-theme="dark"] {
-  --kind-server: #4cc093;
-  --kind-domain: #f0ad5a;
-  --kind-cert: #66b1ec;
-  --kind-ai: #a493ff;
-  --kind-service: #45c4c9;
-  --kind-phone: #f0839f;
+  --kind-server: #75c49c;
+  --kind-domain: #efb767;
+  --kind-cert: #becf77;
+  --kind-ai: #d6a7c5;
+  --kind-service: #a7bcb0;
+  --kind-phone: #e68b79;
 }
 .calendar-nav {
   display: flex;

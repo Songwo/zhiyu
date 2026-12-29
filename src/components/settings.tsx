@@ -46,7 +46,14 @@ import { RELEASES } from "@/lib/changelog";
 import { desktop, type AppInfo } from "@/lib/desktop";
 import { isWeb } from "@/lib/web";
 import { usePresence } from "@/lib/motion";
-import { useSettings, ZOOM_PERCENTS, type ZoomPercent, type ThemeChoice } from "@/lib/settings";
+import {
+  ACCENTS,
+  useSettings,
+  ZOOM_PERCENTS,
+  type Accent,
+  type ZoomPercent,
+  type ThemeChoice,
+} from "@/lib/settings";
 import { useAppStore } from "@/lib/store";
 import { cn } from "@/lib/utils";
 import { useVault } from "@/lib/vault-state";
@@ -109,7 +116,7 @@ export function Settings() {
       <button
         type="button"
         aria-label={t("关闭设置")}
-        className="anim-scrim absolute inset-0 bg-ink/40"
+        className="anim-scrim absolute inset-0 bg-scrim"
         data-shown={shown}
         onClick={() => setOpen(false)}
       />
@@ -306,6 +313,35 @@ function Row({
   );
 }
 
+function AccentPicker() {
+  const accent = useSettings((s) => s.accent);
+  const setAccent = useSettings((s) => s.setAccent);
+  const labels: Record<Accent, string> = {
+    pine: t("松绿"),
+    graphite: t("石墨"),
+    clay: t("陶土"),
+  };
+  return (
+    <div data-appearance="accent" className="border-b border-line py-4">
+      <div className="text-meta font-medium">{t("界面配色")}</div>
+      <div className="accent-choices" role="group" aria-label={t("界面配色")}>
+        {ACCENTS.map((id) => (
+          <button
+            key={id}
+            type="button"
+            data-swatch={id}
+            aria-pressed={accent === id}
+            onClick={() => setAccent(id)}
+          >
+            <span aria-hidden="true">{accent === id && <Check strokeWidth={3} />}</span>
+            {labels[id]}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 const THEMES: Array<{ id: ThemeChoice; label: string; icon: LucideIcon }> = [
   { id: "system", label: "跟随系统", icon: Monitor },
   { id: "light", label: "浅色", icon: Sun },
@@ -330,11 +366,11 @@ function ThemePreview({ mode }: { mode: ThemeChoice }) {
                 stroke="var(--sample-line)"
               />
               <path d="M8 2H48V82H2V8Q2 2 8 2" fill="var(--sample-card)" />
-              <g fill="var(--sample-action)">
+              <g fill="var(--sample-accent)">
                 <rect x="9" y="10" width="8" height="8" rx="3" />
                 <rect x="6" y="26" width="37" height="10" rx="3" opacity=".16" />
                 <rect x="10" y="30" width="23" height="2" rx="1" />
-                <rect x="175" y="10" width="26" height="10" rx="3" />
+                <rect x="175" y="10" width="26" height="10" rx="3" fill="var(--sample-action)" />
               </g>
               <path
                 d="M22 14H35M60 15H94"
@@ -362,7 +398,7 @@ function ThemePreview({ mode }: { mode: ThemeChoice }) {
               />
               <path
                 d="M146 64V55M157 64V45M168 64V49M179 64V39M190 64V43"
-                stroke="var(--sample-action)"
+                stroke="var(--sample-accent)"
                 strokeWidth="6"
                 strokeLinecap="round"
               />
@@ -485,7 +521,13 @@ function Appearance() {
           </p>
         )}
       </div>
-      <div className="theme-choices mt-4" data-appearance="theme">
+      <div className="mt-4 text-meta font-medium">{t("界面主题")}</div>
+      <div
+        role="group"
+        aria-label={t("界面主题")}
+        className="theme-choices mt-3"
+        data-appearance="theme"
+      >
         {THEMES.map((option) => {
           const on = theme === option.id;
           const Icon = option.icon;
@@ -515,6 +557,7 @@ function Appearance() {
           )}
         </p>
       )}
+      <AccentPicker />
       <Row label={t("快速开始")} control="guide" hint={t("在总览显示未完成的新手步骤。")}>
         <Select
           className="w-36 text-meta"

@@ -12,9 +12,7 @@
 .asset-card-grid .asset-card-valuable:is(:hover, :has(.asset-open:focus-visible)) {
   transform: none;
   border-color: color-mix(in srgb, var(--color-link) 36%, transparent);
-  box-shadow:
-    0 4px 13px -5px rgb(26 59 110 / 14%),
-    var(--shadow-card);
+  box-shadow: var(--shadow-card-hover);
 }
 .asset-card-grid .asset-card-valuable:has(.asset-open:focus-visible) {
   outline: 2px solid var(--color-link);
@@ -47,7 +45,7 @@
 .asset-card-grid .server-card {
   display: flex;
   flex-direction: column;
-  padding: 17px 18px 10px;
+  padding: 18px 18px 10px;
   gap: 10px;
   container-type: inline-size;
 }
@@ -98,6 +96,7 @@
 .server-card .server-metrics {
   gap: 14px;
   min-width: 0;
+  font-variant-numeric: tabular-nums;
   padding: 12px;
   border-radius: 11px;
   background: color-mix(in srgb, var(--color-surface) 78%, var(--color-card));
@@ -107,7 +106,7 @@
 }
 .server-metrics .laser-bar-fill {
   transform-origin: left center;
-  transition: transform 220ms ease-out;
+  transition: transform var(--dur-base) var(--ease-out);
 }
 .server-metrics > div > div:first-child {
   flex-wrap: wrap;

@@ -213,7 +213,7 @@ export function getProtocolBadge(protocol: ProxyProtocol): {
     case "vmess":
       return {
         label: "VMESS",
-        badgeClass: "border-sky-500/30 bg-sky-500/10 text-sky-400 font-mono font-semibold",
+        badgeClass: "border-link/30 bg-link/10 text-link font-mono font-semibold",
       };
     case "trojan":
       return {
@@ -228,7 +228,7 @@ export function getProtocolBadge(protocol: ProxyProtocol): {
     case "ss":
       return {
         label: "SHADOWSOCKS",
-        badgeClass: "border-slate-500/30 bg-slate-500/10 text-slate-300 font-mono font-semibold",
+        badgeClass: "border-stone-500/30 bg-stone-500/10 text-muted font-mono font-semibold",
       };
   }
 }

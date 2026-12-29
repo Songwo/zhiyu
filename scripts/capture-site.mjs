@@ -213,7 +213,7 @@ try {
     await openView("renewals");
     const calendar = page.getByRole("region", { name: "续费日历", exact: true });
     await calendar.waitFor();
-    const renewalDays = calendar.getByRole("button", { name: /项续费/ });
+    const renewalDays = calendar.getByRole("button", { name: /项到期或续费/ });
     if ((await renewalDays.count()) === 0)
       await calendar.getByRole("button", { name: "下个月", exact: true }).click();
     await renewalDays.first().click();

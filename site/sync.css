@@ -55,7 +55,7 @@
 .zsp-chapters button:focus-visible,
 .zsp-controls button:focus-visible,
 .zsp-progress button:focus-visible {
-  outline: 2px solid var(--blue);
+  outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
 
@@ -94,15 +94,15 @@
   height: 72px;
   margin-bottom: 6px;
   border-radius: 20px;
-  background: var(--blue-soft);
-  color: var(--blue);
+  background: var(--accent-soft);
+  color: var(--accent);
   transition:
     transform 0.4s var(--ease),
     box-shadow 0.4s var(--ease);
 }
 .zsp-actor.pulse .zsp-icon {
   transform: scale(1.08);
-  box-shadow: 0 0 0 6px color-mix(in oklab, var(--blue) 18%, transparent);
+  box-shadow: 0 0 0 6px color-mix(in oklab, var(--accent) 18%, transparent);
 }
 .zsp-attacker {
   position: absolute;
@@ -192,17 +192,17 @@
   gap: 6px;
   padding: 5px 12px;
   border-radius: 999px;
-  background: var(--blue);
+  background: #245c40;
   color: #fff;
   font-size: 13px;
   white-space: nowrap;
-  box-shadow: 0 6px 18px -8px rgba(59, 111, 224, 0.7);
+  box-shadow: 0 6px 18px -8px rgba(36, 92, 64, 0.5);
   will-change: transform, opacity;
   pointer-events: none;
 }
 .zsp-packet.enc {
-  background: #138a96;
-  box-shadow: 0 6px 18px -8px rgba(19, 138, 150, 0.7);
+  background: #8a462c;
+  box-shadow: 0 6px 18px -8px rgba(138, 70, 44, 0.5);
 }
 .zsp-packet.human {
   background: var(--amber);
@@ -210,7 +210,7 @@
   border: 2px dashed rgba(58, 42, 0, 0.35);
 }
 .zsp-packet.attack {
-  background: #e5484d;
+  background: #b43234;
   box-shadow: 0 6px 18px -8px rgba(229, 72, 77, 0.7);
 }
 .zsp-packet svg {
@@ -254,8 +254,8 @@
 .zsp-step-pill {
   padding: 2px 12px;
   border-radius: 999px;
-  background: var(--blue-soft);
-  color: var(--blue);
+  background: var(--accent-soft);
+  color: var(--accent);
   font-size: 13px;
   font-weight: 600;
 }
@@ -325,17 +325,17 @@
     background 0.2s var(--ease);
 }
 .zsp-progress button.done {
-  background: color-mix(in oklab, var(--blue) 55%, transparent);
+  background: color-mix(in oklab, var(--accent) 55%, transparent);
 }
 .zsp-progress button[aria-current="step"] {
-  background: var(--blue);
+  background: var(--accent);
   transform: scale(1.35);
 }
 .zsp-progress button.attack {
   background: color-mix(in oklab, #e5484d 30%, transparent);
 }
 .zsp-progress button.attack[aria-current="step"] {
-  background: #e5484d;
+  background: #b43234;
 }
 .zsp-hint {
   margin: 12px 0 0;

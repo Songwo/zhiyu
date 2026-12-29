@@ -64,7 +64,7 @@ export function AssetChangePrompt({
       }}
     >
       <AlertDialog.Portal>
-        <AlertDialog.Overlay className="fixed inset-0 z-[90] bg-ink/35" />
+        <AlertDialog.Overlay className="fixed inset-0 z-[90] bg-scrim" />
         <AlertDialog.Content className="fixed inset-x-3 top-1/2 z-[91] mx-auto max-h-[90dvh] max-w-md -translate-y-1/2 overflow-auto rounded-2xl bg-card p-5 text-ink shadow-float">
           <AlertDialog.Title className="flex items-center gap-2 text-lg font-semibold">
             <Icon className="size-5 shrink-0 text-crit" aria-hidden="true" />

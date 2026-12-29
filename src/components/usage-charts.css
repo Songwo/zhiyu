@@ -1,14 +1,8 @@
 .usage-charts {
-  --usage-chart-primary: #397b91;
-  --usage-chart-secondary: #8faab5;
   display: grid;
   gap: 16px;
   min-width: 0;
   color: var(--color-ink);
-}
-:root[data-theme="dark"] .usage-charts {
-  --usage-chart-primary: #73b4c8;
-  --usage-chart-secondary: #536b7a;
 }
 .usage-charts-heading,
 .usage-chart-card-heading {
@@ -175,7 +169,7 @@
   font-variant-numeric: tabular-nums;
 }
 .usage-chart-today-label {
-  color: var(--usage-chart-primary);
+  color: var(--usage-ink);
   font-weight: 600;
 }
 .usage-chart-tooltip {
@@ -306,48 +300,28 @@
    用量图表 v3：按指标配色、渐变柱、依次长出的入场动画与悬停聚焦。
    ========================================================================== */
 .usage-charts {
-  --usage-chart-primary: #6d5ce6;
-  --usage-chart-secondary: #b9aef6;
+  --usage-chart-primary: var(--chart-primary);
+  --usage-ink: color-mix(in srgb, var(--usage-chart-primary) 68%, var(--color-ink));
+  --usage-chart-secondary: color-mix(in srgb, var(--usage-chart-primary) 48%, var(--color-card));
   --usage-chart-cursor: color-mix(in oklab, var(--usage-chart-primary) 8%, transparent);
   --usage-series-1: var(--usage-chart-primary);
-  --usage-series-2: #3a8fd0;
-  --usage-series-3: #1f9a8f;
-  --usage-series-4: #e0913a;
-  --usage-series-5: #d9587a;
-  --usage-series-6: #8a8f98;
+  --usage-series-2: var(--chart-plum);
+  --usage-series-3: var(--chart-olive);
+  --usage-series-4: var(--chart-secondary);
+  --usage-series-5: var(--chart-rose);
+  --usage-series-6: var(--chart-stone);
 }
 .usage-charts[data-metric="api"] {
-  --usage-chart-primary: #1f9467;
-  --usage-chart-secondary: #93d6b8;
+  --usage-chart-primary: var(--chart-olive);
+  --usage-series-3: var(--chart-primary);
 }
 .usage-charts[data-metric="traffic"] {
-  --usage-chart-primary: #e07a2f;
-  --usage-chart-secondary: #f5c48f;
+  --usage-chart-primary: var(--chart-secondary);
+  --usage-series-4: var(--chart-primary);
 }
 .usage-charts[data-metric="quota"] {
-  --usage-chart-primary: #dc4f74;
-  --usage-chart-secondary: #f3a7bb;
-}
-:root[data-theme="dark"] .usage-charts {
-  --usage-chart-primary: #9b8cff;
-  --usage-chart-secondary: #6f63c9;
-  --usage-series-2: #5aa9e6;
-  --usage-series-3: #3cbfae;
-  --usage-series-4: #f0a65a;
-  --usage-series-5: #ef7d9a;
-  --usage-series-6: #9a9fa8;
-}
-:root[data-theme="dark"] .usage-charts[data-metric="api"] {
-  --usage-chart-primary: #45c08e;
-  --usage-chart-secondary: #2f8f6a;
-}
-:root[data-theme="dark"] .usage-charts[data-metric="traffic"] {
-  --usage-chart-primary: #f39a52;
-  --usage-chart-secondary: #c27a3e;
-}
-:root[data-theme="dark"] .usage-charts[data-metric="quota"] {
-  --usage-chart-primary: #f0728f;
-  --usage-chart-secondary: #b8566f;
+  --usage-chart-primary: var(--chart-rose);
+  --usage-series-5: var(--chart-primary);
 }
 
 .usage-chart-card {
@@ -356,34 +330,18 @@
   overflow: hidden;
   padding: 22px 22px 18px;
   border: 0;
-  border-radius: 18px;
+  border-radius: var(--radius-lg);
   box-shadow: var(--shadow-card);
-  animation: stagger-in 560ms var(--ease-out-soft) both;
+  animation: stagger-in var(--dur-base) var(--ease-out-soft) both;
 }
 .usage-chart-card + .usage-chart-card {
-  animation-delay: 90ms;
-}
-/* 卡片右上角一团跟随指标颜色的柔光，切换指标时颜色平滑过渡。 */
-.usage-chart-card::before {
-  content: "";
-  position: absolute;
-  top: -120px;
-  right: -80px;
-  z-index: -1;
-  width: 280px;
-  height: 220px;
-  border-radius: 50%;
-  background: var(--usage-chart-primary);
-  opacity: 0.09;
-  filter: blur(48px);
-  transition: background-color 400ms var(--ease-out);
-  pointer-events: none;
+  animation-delay: 45ms;
 }
 .usage-chart-eyebrow {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  color: var(--usage-chart-primary);
+  color: var(--usage-ink);
   font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.01em;
@@ -413,7 +371,7 @@
 .usage-chart-count {
   border-radius: 999px;
   background: color-mix(in oklab, var(--usage-chart-primary) 10%, transparent);
-  color: var(--usage-chart-primary);
+  color: var(--usage-ink);
   font-weight: 600;
 }
 .usage-chart-canvas,

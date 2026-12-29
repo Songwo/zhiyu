@@ -66,7 +66,13 @@ const appearanceControls = [
   {
     id: "theme",
     label: "界面主题",
-    terms: "界面主题 主题 主题设置 配色 深色 浅色 theme dark light zhuti",
+    terms: "界面主题 主题 主题设置 深色 浅色 theme dark light zhuti",
+  },
+  {
+    id: "accent",
+    label: "界面配色",
+    terms:
+      "界面配色 配色 主题色 强调色 颜色 色彩 松绿 石墨 陶土 peise yanse accent accentcolor color colour palette pine graphite clay",
   },
   {
     id: "guide",
