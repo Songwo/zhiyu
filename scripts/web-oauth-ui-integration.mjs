@@ -175,8 +175,9 @@ try {
   await page.screenshot({ path: "screenshots/web-oauth-mail.png" });
   await mail.getByRole("button", { name: "关闭", exact: true }).click();
   checks.push("邮箱 OAuth 完整回调、地址核验及客户端配置保存在浏览器密钥库");
-  await page.keyboard.press("Control+,");
-  const settings = page.getByRole("dialog", { name: "设置", exact: true });
+  await page.getByRole("button", { name: "账号与设置", exact: true }).click();
+  await page.getByRole("menuitem", { name: "系统设置…", exact: true }).click();
+  const settings = page.getByRole("region", { name: "设置", exact: true });
   await settings.getByRole("button", { name: "提醒推送", exact: true }).click();
   const push = settings
     .locator("section")
@@ -208,7 +209,7 @@ try {
   await push.getByRole("button", { name: "保存", exact: true }).click();
   await push.getByText("邮件推送配置已保存。", { exact: true }).waitFor();
   checks.push("后台邮件默认关闭、单独同意、加密持久化与关闭清理，移动界面无横向溢出");
-  await settings.getByRole("button", { name: "关闭", exact: true }).click();
+  await settings.getByRole("button", { name: "返回", exact: true }).click();
   await page.setViewportSize({ width: 1440, height: 960 });
   await page.getByRole("button", { name: "更多", exact: true }).click();
   await page.getByRole("menuitem", { name: "密钥库", exact: true }).click();
