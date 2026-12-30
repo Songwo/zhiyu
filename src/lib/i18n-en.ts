@@ -842,6 +842,12 @@ export const EN: Record<string, string> = {
   文档资产: "Documents",
   传输: "Transport",
   所属服务器: "Server",
+  "{0} 个已录入节点 · {1} 台服务器": "{0} recorded nodes · {1} servers",
+  流量记录: "Traffic history",
+  先添加节点所属服务器: "Add a server for your nodes",
+  "填写服务器名称与地址后，即可录入真实节点。":
+    "Enter a server name and address to record your nodes.",
+  终端外观预览: "Terminal appearance preview",
   每日活动: "Daily activity",
   全部类别: "All categories",
   其他活动: "Other activity",

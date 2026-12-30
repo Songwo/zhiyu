@@ -300,7 +300,7 @@ function ListHeader({ view }: { view: ViewId }) {
   const setLayout = useSettings((s) => s.setAssetLayout);
   const hydrated = useAppStore((s) => s.hydrated);
   const pending = useAttention()[BADGE_KEY[view]];
-  const shownLayout = hydrated && !(view === "tags" && layout === "list") ? layout : "cards";
+  const shownLayout = hydrated ? layout : "cards";
   const collection = view === "mail" || view === "vault";
   const canGroup = !collection && view !== "tags";
   const filtered =
@@ -401,7 +401,7 @@ function ListHeader({ view }: { view: ViewId }) {
               <div className="segmented segmented-icons" role="group" aria-label={t("显示方式")}>
                 {(
                   [
-                    ...(supportsSavedFilters(view)
+                    ...(supportsSavedFilters(view) || view === "tags"
                       ? [{ mode: "list", label: "列表视图", Icon: List } as const]
                       : []),
                     { mode: "cards", label: "卡片视图", Icon: LayoutGrid },

@@ -685,3 +685,27 @@
     animation: none;
   }
 }
+
+.agent-welcome-groups {
+  gap: 16px;
+}
+.agent-welcome-groups section {
+  gap: 0;
+}
+.agent-welcome-groups h3 {
+  padding-block: 8px;
+  border-bottom: 1px solid var(--color-line-strong);
+}
+.agent-welcome-prompt {
+  padding: 12px 4px;
+  min-height: 44px;
+  border-radius: 0;
+  border-bottom: 1px solid var(--color-line);
+  background: transparent;
+  box-shadow: none;
+}
+.agent-welcome-prompt:hover {
+  background: var(--color-surface);
+  box-shadow: none;
+  translate: none;
+}

@@ -420,3 +420,55 @@
     animation: none;
   }
 }
+
+/* 用量概览与总览的指标条保持同样的视觉层级。 */
+.usage-filter-panel,
+.usage-history,
+.local-usage-panel {
+  border: 0;
+  border-block: 1px solid var(--color-line);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.usage-filter-heading,
+.usage-history-heading {
+  padding-inline: 0;
+}
+.usage-filters {
+  padding-inline: 0;
+}
+.usage-metrics {
+  border-block: 1px solid var(--color-line);
+  gap: 0;
+}
+.usage-metric {
+  gap: 8px;
+  padding: 14px;
+  border-radius: 0;
+  border-inline-end: 1px solid var(--color-line);
+  background: var(--color-canvas);
+  box-shadow: none;
+  animation: none;
+}
+.usage-metric:hover,
+.usage-metric[aria-pressed="true"] {
+  background: var(--color-surface);
+  translate: none;
+  transform: none;
+  border-inline-end-color: var(--color-line);
+  box-shadow: inset 0 -2px var(--tone);
+}
+.usage-metric-label > svg {
+  padding: 0;
+  background: transparent;
+}
+.local-usage-panel {
+  padding-inline: 0;
+}
+.local-usage-source {
+  border: 0;
+  border-bottom: 1px solid var(--color-line);
+  border-radius: 0;
+  background: transparent;
+}

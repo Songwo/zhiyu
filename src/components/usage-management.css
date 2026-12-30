@@ -621,3 +621,37 @@
     animation: none;
   }
 }
+
+.usage-source-grid {
+  gap: 0 24px;
+  border-top: 1px solid var(--color-line);
+}
+:root .usage-source-card {
+  padding: 16px 4px;
+  border: 0;
+  border-bottom: 1px solid var(--color-line);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  animation: none;
+}
+.usage-source-card::before {
+  display: none;
+}
+:root .usage-source-card:is([data-highlighted="true"], :focus-visible) {
+  background: var(--color-surface);
+  box-shadow: inset 3px 0 var(--color-link);
+}
+.usage-account-link {
+  border: 0;
+  border-block: 1px solid var(--color-line);
+  border-radius: 0;
+  box-shadow: none;
+  background: transparent;
+  padding-inline: 0;
+}
+.usage-sources-empty {
+  border: 0;
+  border-block: 1px solid var(--color-line);
+  border-radius: 0;
+}

@@ -302,49 +302,57 @@ export function ManagedCardsWorkspace({ kind }: { kind: ManagedCard["kind"] }) {
             return (
               <article key={asset.id} className="managed-card-entry" data-asset-id={asset.id}>
                 <CardFace data={asset} onOpen={() => open(asset)} />
-                <div className="card-entry-meta">
-                  <span className="card-entry-classification">
-                    <span>{t(REGION_LABELS[cardRegionGroup(card)])}</span>
-                    <span>
-                      {esim ? card.region || t("未设置地区") : t(card.funding || "待确认")}
-                    </span>
-                  </span>
-                  <DueText date={managedCardExpiry(card)} now={now} />
-                </div>
-                {esim && (
-                  <div className="esim-deadlines">
-                    <span>
-                      {t("套餐到期")}
-                      <b>{esimPlanEnd(card) || t("未设置")}</b>
-                    </span>
-                    <span>
-                      {t("保号截止")}
-                      <b>{card.keepAliveAt || t("未设置")}</b>
-                    </span>
+                <div className="card-entry-info">
+                  <div className="card-entry-title">
+                    <button type="button" onClick={() => open(asset)}>
+                      {asset.name}
+                    </button>
+                    <span>{asset.provider}</span>
                   </div>
-                )}
-                <div className="card-entry-footer">
-                  <button type="button" onClick={() => open(asset)}>
-                    <Link2 />
-                    {t("{0} 项关联", related)}
-                  </button>
-                  <div>
-                    <Button
-                      size="icon-sm"
-                      variant="ghost"
-                      aria-label={t("编辑卡片 {0}", asset.name)}
-                      onClick={() => useAppStore.getState().openComposer("service", asset.id)}
-                    >
-                      <Pencil />
-                    </Button>
-                    <Button
-                      size="icon-sm"
-                      variant="ghost"
-                      aria-label={t("查看卡片 {0}", asset.name)}
-                      onClick={() => open(asset)}
-                    >
-                      <ArrowUpRight />
-                    </Button>
+                  <div className="card-entry-meta">
+                    <span className="card-entry-classification">
+                      <span>{t(REGION_LABELS[cardRegionGroup(card)])}</span>
+                      <span>
+                        {esim ? card.region || t("未设置地区") : t(card.funding || "待确认")}
+                      </span>
+                    </span>
+                    <DueText date={managedCardExpiry(card)} now={now} />
+                  </div>
+                  {esim && (
+                    <div className="esim-deadlines">
+                      <span>
+                        {t("套餐到期")}
+                        <b>{esimPlanEnd(card) || t("未设置")}</b>
+                      </span>
+                      <span>
+                        {t("保号截止")}
+                        <b>{card.keepAliveAt || t("未设置")}</b>
+                      </span>
+                    </div>
+                  )}
+                  <div className="card-entry-footer">
+                    <button type="button" onClick={() => open(asset)}>
+                      <Link2 />
+                      {t("{0} 项关联", related)}
+                    </button>
+                    <div>
+                      <Button
+                        size="icon-sm"
+                        variant="ghost"
+                        aria-label={t("编辑卡片 {0}", asset.name)}
+                        onClick={() => useAppStore.getState().openComposer("service", asset.id)}
+                      >
+                        <Pencil />
+                      </Button>
+                      <Button
+                        size="icon-sm"
+                        variant="ghost"
+                        aria-label={t("查看卡片 {0}", asset.name)}
+                        onClick={() => open(asset)}
+                      >
+                        <ArrowUpRight />
+                      </Button>
+                    </div>
                   </div>
                 </div>
               </article>

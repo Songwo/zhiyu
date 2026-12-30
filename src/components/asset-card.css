@@ -1,8 +1,8 @@
 .asset-card-grid .asset-card-valuable {
   min-width: 0;
-  border-radius: var(--radius-lg);
-  border: 1px solid transparent;
-  box-shadow: var(--shadow-card);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-line);
+  box-shadow: none;
   transition:
     border-color var(--dur-fast),
     box-shadow var(--dur-fast),
@@ -12,7 +12,7 @@
 .asset-card-grid .asset-card-valuable:is(:hover, :has(.asset-open:focus-visible)) {
   transform: none;
   border-color: color-mix(in srgb, var(--color-link) 36%, transparent);
-  box-shadow: var(--shadow-card-hover);
+  box-shadow: none;
 }
 .asset-card-grid .asset-card-valuable:has(.asset-open:focus-visible) {
   outline: 2px solid var(--color-link);

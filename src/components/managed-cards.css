@@ -889,3 +889,64 @@
     min-height: 44px;
   }
 }
+
+/* 真实卡面保留辨识度，资产信息以独立的平面记录呈现。 */
+.cards-workspace > .workspace-heading {
+  margin-bottom: 0;
+}
+.managed-cards-grid {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+}
+.managed-card-entry {
+  display: grid;
+  grid-template-columns: minmax(0, 300px) minmax(0, 1fr);
+  align-items: center;
+  gap: 24px;
+  padding-block: 16px;
+  border-bottom: 1px solid var(--color-line);
+}
+.managed-card-entry:first-child {
+  padding-top: 0;
+}
+.card-entry-info {
+  min-width: 0;
+}
+.card-entry-title {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+.card-entry-title button {
+  font-size: 16px;
+  font-weight: 600;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.card-entry-title button:hover {
+  color: var(--color-link);
+}
+.card-entry-title > span {
+  color: var(--color-muted);
+  font-size: 12px;
+}
+.card-entry-info .card-entry-meta {
+  padding-block: 10px;
+  flex-wrap: wrap;
+}
+.card-entry-info .card-entry-footer {
+  padding-top: 6px;
+}
+.card-entry-info .card-entry-footer > button {
+  min-height: 44px;
+}
+@media (max-width: 800px) {
+  .managed-card-entry {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+  .managed-card-entry > .managed-card-face {
+    max-width: 360px;
+  }
+}

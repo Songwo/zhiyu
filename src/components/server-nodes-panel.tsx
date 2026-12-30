@@ -160,7 +160,7 @@ export function ServerNodesPanel({ server, focusId }: { server: Server; focusId?
     ["flow", "Flow"],
   ];
   return (
-    <div ref={panelRef} className="space-y-6 p-5">
+    <div ref={panelRef} className="server-nodes-panel space-y-4">
       {relating && server.nodes?.some((node) => node.id === relating) && (
         <EditorDialog title={t("节点关联")} onClose={() => setRelating(null)}>
           <div className="editor-scroll">
@@ -331,7 +331,7 @@ export function ServerNodesPanel({ server, focusId }: { server: Server; focusId?
           </details>
         </div>
       )}
-      <div className="space-y-3">
+      <div className="server-node-list">
         {(server.nodes ?? []).map((node) => {
           const linked = sources.filter((source) => source.nodeId === server.id + ":" + node.id);
           const status = sourceError
@@ -347,7 +347,7 @@ export function ServerNodesPanel({ server, focusId }: { server: Server; focusId?
             <div
               key={node.id}
               data-node-id={node.id}
-              className={`rounded-lg border border-line bg-card p-4 ${focusId === node.id ? "outline outline-2 outline-offset-2 outline-line-strong" : ""}`}
+              className={`server-node-row ${focusId === node.id ? "outline outline-2 outline-offset-2 outline-line-strong" : ""}`}
             >
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="min-w-0">
@@ -451,7 +451,7 @@ export function ServerNodesPanel({ server, focusId }: { server: Server; focusId?
           );
         })}
         {!server.nodes?.length && (
-          <p className="rounded-lg border border-dashed border-line p-6 text-center text-sm text-muted">
+          <p className="border-b border-line py-8 text-center text-sm text-muted">
             还没有节点。点击「添加节点」，导入分享链接或手工填写。
           </p>
         )}

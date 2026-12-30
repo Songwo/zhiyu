@@ -444,3 +444,19 @@
     animation: none;
   }
 }
+
+.usage-chart-card {
+  padding: 16px 4px;
+  border: 0;
+  border-top: 1px solid var(--color-line);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  animation: none;
+}
+.usage-chart-data {
+  border: 0;
+  border-block: 1px solid var(--color-line);
+  border-radius: 0;
+  background: transparent;
+}

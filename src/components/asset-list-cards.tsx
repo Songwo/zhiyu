@@ -1,5 +1,5 @@
 import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { SquareTerminal, X } from "lucide-react";
+import { ChevronRight, Hash, SquareTerminal, X } from "lucide-react";
 import { isWeb } from "@/lib/web";
 import { isDesktop } from "@/lib/desktop";
 import { hasServerMetrics, hasServerObservation } from "@/lib/server-observation.mjs";
@@ -45,8 +45,6 @@ function Empty({ text }: { text: string }) {
     </div>
   );
 }
-
-const GRID = "asset-card-grid";
 
 /**
  * One list, two layouts.
@@ -258,7 +256,9 @@ function CertsView() {
  * it turns into that tag's assets, sectioned by kind.
  */
 function TagsView() {
-  const { snapshot, rows, query, filterKey } = useAssetListing();
+  const { snapshot, rows, query, filterKey, today } = useAssetListing();
+  const flat = useSettings((s) => s.assetLayout === "list");
+  const now = useMemo(() => new Date(today + "T12:00:00"), [today]);
   const selected = useAppStore((s) => s.tagFilter);
   const filter = useAppStore((s) => s.filter);
   const toggleTag = useAppStore((s) => s.toggleTag);
@@ -320,31 +320,31 @@ function TagsView() {
           initialIndex={origin === null ? 0 : index.findIndex((entry) => entry.tag === origin)}
         >
           {(visible) => (
-            <div className={GRID}>
+            <div className="asset-card-grid tag-index" data-layout={flat ? "list" : "cards"}>
               {visible.map((entry) => (
                 <button
                   key={entry.tag}
                   type="button"
-                  className="card-tap rounded-xl bg-card p-4 text-left shadow-card"
+                  className="card-tap tag-index-row"
                   ref={origin === entry.tag ? source : undefined}
                   onClick={() => {
                     setOrigin(entry.tag);
                     toggleTag(entry.tag);
                   }}
                 >
-                  <div className="flex items-baseline gap-2">
-                    <h3 className="truncate text-lg font-semibold tracking-tight">{entry.tag}</h3>
-                    <span className="ml-auto text-2xl font-semibold tabular-nums">
-                      {entry.total}
-                    </span>
+                  <Hash className="tag-index-icon" aria-hidden="true" />
+                  <div className="tag-index-label">
+                    <h3>{entry.tag}</h3>
+                    <div className="tag-index-kinds">
+                      {entry.byKind.map(({ kind, count }) => (
+                        <span key={kind}>
+                          {t(KIND_LABEL[kind])} {count}
+                        </span>
+                      ))}
+                    </div>
                   </div>
-                  <div className="mt-3 flex flex-wrap gap-1.5">
-                    {entry.byKind.map(({ kind, count }) => (
-                      <span key={kind} className="chip chip-mute">
-                        {t(KIND_LABEL[kind])} {count}
-                      </span>
-                    ))}
-                  </div>
+                  <strong className="tag-index-count">{entry.total}</strong>
+                  <ChevronRight className="tag-index-chevron" aria-hidden="true" />
                 </button>
               ))}
             </div>
@@ -399,27 +399,47 @@ function TagsView() {
           }
         />
       )}
-      {section("server", scope.servers, (s) => (
-        <ServerCard key={s.id} data={s} />
-      ))}
-      {section("domain", scope.domains, (s) => (
-        <DomainCard key={s.id} data={s} />
-      ))}
+      {section("server", scope.servers, (s) =>
+        flat ? (
+          <AssetLine key={s.id} entry={{ kind: "server", data: s }} now={now} />
+        ) : (
+          <ServerCard key={s.id} data={s} />
+        ),
+      )}
+      {section("domain", scope.domains, (s) =>
+        flat ? (
+          <AssetLine key={s.id} entry={{ kind: "domain", data: s }} now={now} />
+        ) : (
+          <DomainCard key={s.id} data={s} />
+        ),
+      )}
       {section("mail", scope.mailboxes, (s) => (
         <MailCard key={s.id} data={s} />
       ))}
-      {section("ai", scope.aiAssets, (s) => (
-        <AiCard key={s.id} data={s} />
-      ))}
+      {section("ai", scope.aiAssets, (s) =>
+        flat ? (
+          <AssetLine key={s.id} entry={{ kind: "ai", data: s }} now={now} />
+        ) : (
+          <AiCard key={s.id} data={s} />
+        ),
+      )}
       {section("secret", scope.secrets, (s) => (
         <SecretCard key={s.id} data={s} />
       ))}
-      {section("cert", scope.certs, (s) => (
-        <CertCard key={s.id} data={s} />
-      ))}
-      {section("service", scope.services, (s) => (
-        <ServiceCard key={s.id} data={s} />
-      ))}
+      {section("cert", scope.certs, (s) =>
+        flat ? (
+          <AssetLine key={s.id} entry={{ kind: "cert", data: s }} now={now} />
+        ) : (
+          <CertCard key={s.id} data={s} />
+        ),
+      )}
+      {section("service", scope.services, (s) =>
+        flat ? (
+          <AssetLine key={s.id} entry={{ kind: "service", data: s }} now={now} />
+        ) : (
+          <ServiceCard key={s.id} data={s} />
+        ),
+      )}
     </div>
   );
 }
@@ -439,7 +459,7 @@ function TerminalView() {
         onClick={() => openSsh("__terminal_preview__")}
       >
         <SquareTerminal className="size-4" />
-        终端外观预览
+        {t("终端外观预览")}
       </button>
       <p className="mb-3 px-1 text-meta text-muted">
         {isWeb()
@@ -453,7 +473,7 @@ function TerminalView() {
       {items.length === 0 ? (
         <Empty text={t("没有匹配的主机。")} />
       ) : (
-        <div className="grid gap-2">
+        <div className="terminal-hosts">
           {items.map((s) => {
             const cpu = cpuMap[s.id] ?? s.cpu;
             return (
@@ -466,14 +486,14 @@ function TerminalView() {
                     ? useAppStore.getState().openComposer("server", s.id)
                     : openSsh(s.id)
                 }
-                className="row-tap flex items-center gap-3 rounded-xl bg-card px-4 py-3 text-left shadow-card disabled:opacity-40 disabled:shadow-card"
+                className="terminal-host-row"
               >
                 <span
                   className={hasServerObservation(s) ? dotClass(s.status) : "status-dot bg-subtle"}
                 />
                 <div className="min-w-0 flex-1">
                   <p className="font-semibold tracking-tight">{s.name}</p>
-                  <p className="font-mono text-2xs text-muted">
+                  <p className="truncate font-mono text-2xs text-muted">
                     {s.username}@{s.host}:{s.port}
                   </p>
                 </div>
