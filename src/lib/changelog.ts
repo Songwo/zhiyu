@@ -13,7 +13,7 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
-    version: "1.19.1",
+    version: "1.19.2",
     date: "2026-12-30",
     title: "紧凑工作区与 Linux 桌面版",
     changes: [

@@ -3,7 +3,7 @@
 > 本文件由 `node scripts/write-changelog.mjs` 从 `src/lib/changelog.ts` 生成，
 > 请改那个文件而不是这里 —— 应用内的「设置 → 更新日志」读的是同一份数据。
 
-## 1.19.1 — 紧凑工作区与 Linux 桌面版
+## 1.19.2 — 紧凑工作区与 Linux 桌面版
 
 *2026-12-30*
 

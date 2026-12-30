@@ -45,6 +45,30 @@ try {
     if (process.env.ZHIYU_QA_VIRTUAL_DISPLAY === "1") win.showInactive();
     win.setSize(1440, 960);
   });
+  // Electron 的原生截图接口保持窗口在捕获期间唤醒；CI 遮挡窗口的 CDP 截图
+  // 可能在字体加载后仍然超时。仍须生成真正的截图，且所有交互断言照常执行。
+  async function nativeScreenshot(path) {
+    const screenshot = await instance.evaluate(async ({ BrowserWindow }) => {
+      const image = await BrowserWindow.getAllWindows()[0].capturePage(undefined, {
+        stayHidden: true,
+        stayAwake: true,
+      });
+      const { width, height } = image.getSize();
+      return { width, height, data: image.toPNG().toString("base64") };
+    });
+    assert.ok(screenshot.width > 0 && screenshot.height > 0);
+    const bytes = Buffer.from(screenshot.data, "base64");
+    assert.ok(bytes.length > 1000, "实际窗口截图不能是空文件");
+    await writeFile(path, bytes);
+  }
+  async function screenshot(options) {
+    try {
+      await page.screenshot(options);
+    } catch (error) {
+      if (process.platform !== "win32" || error.name !== "TimeoutError") throw error;
+      await nativeScreenshot(options.path);
+    }
+  }
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
   page.on("console", (message) => {
@@ -80,7 +104,7 @@ try {
   assert.ok((await priority.boundingBox()).y < (await renewals.boundingBox()).y);
   assert.ok((await renewals.boundingBox()).y < (await activity.boundingBox()).y);
   await page.mouse.move(1120, 90);
-  await page.screenshot({ path: "screenshots/ui-layout-v1-overview.png" });
+  await screenshot({ path: "screenshots/ui-layout-v1-overview.png" });
 
   await button("文档资产").click();
   await ready("文档资产");
@@ -93,7 +117,7 @@ try {
   await catalog.waitFor();
   assert.equal(await catalog.locator(".sidebar-directory-page").count(), 19);
   assert.equal(await catalog.getByRole("region").count(), 5);
-  await page.screenshot({ path: "screenshots/ui-layout-v1-directory.png" });
+  await screenshot({ path: "screenshots/ui-layout-v1-directory.png" });
   const findPage = catalog.getByRole("textbox", { name: "搜索功能" });
   await findPage.fill("不存在的页面");
   await catalog.getByText(/没有找到功能/).waitFor();
@@ -121,7 +145,7 @@ try {
   );
   await page.keyboard.press("ArrowUp");
   assert.ok(await findPage.evaluate((el) => el === document.activeElement));
-  await page.screenshot({ path: "screenshots/ux-directory-search.png", animations: "disabled" });
+  await screenshot({ path: "screenshots/ux-directory-search.png", animations: "disabled" });
   await page.keyboard.press("Enter");
   await ready("服务器");
   const crumb = page.getByRole("navigation", { name: "当前位置" });
@@ -149,7 +173,7 @@ try {
   assert.equal(await removeResult.getAttribute("aria-pressed"), "true");
   assert.match(await command.locator("[cmdk-item] .command-pin-shortcut").innerText(), /Ctrl\s*5/);
   assert.equal(await commandInput.inputValue(), "fwq");
-  await page.screenshot({ path: "screenshots/ux-pin-keyboard.png", animations: "disabled" });
+  await screenshot({ path: "screenshots/ux-pin-keyboard.png", animations: "disabled" });
   await page.keyboard.press("Escape");
   await command.waitFor({ state: "detached" });
   await ready("资产总览");
@@ -234,7 +258,7 @@ try {
   ]);
   await domainGrip.press("End");
   await ordering.getByRole("button", { name: "上移「域名」" }).press("Enter");
-  await page.screenshot({
+  await screenshot({
     path: "screenshots/sidebar-favorites-order.png",
     animations: "disabled",
   });
@@ -257,7 +281,7 @@ try {
     [1, 2, 3, 4, 5, 6].map((n) => "Ctrl " + n),
   );
   assert.deepEqual(await button("域名").boundingBox(), fullButton);
-  await page.screenshot({ path: "screenshots/ux-hold-ctrl.png", animations: "disabled" });
+  await screenshot({ path: "screenshots/ux-hold-ctrl.png", animations: "disabled" });
   await page.keyboard.press("5");
   await page.keyboard.up("Control");
   assert.equal(await visibleKeys.count(), 0);
@@ -277,7 +301,16 @@ try {
   await ready("资产总览");
   await button("服务器").click();
   await ready("服务器");
-  await page.screenshot({ path: "screenshots/sidebar-favorites.png", animations: "disabled" });
+  await page.waitForFunction(() => {
+    let row = document.querySelector('[data-asset-id="demo-server-0"]');
+    if (!row) return false;
+    while (row) {
+      if (Number(getComputedStyle(row).opacity) < 0.99) return false;
+      row = row.parentElement;
+    }
+    return true;
+  });
+  await nativeScreenshot("screenshots/sidebar-favorites.png");
   await trigger.click();
   await unpin("服务器").click();
   await page.keyboard.press("Escape");
@@ -318,7 +351,7 @@ try {
     () => document.activeElement?.getAttribute("aria-label") === "搜索资产与操作",
   );
   await page.getByText("最近访问", { exact: true }).waitFor();
-  await page.screenshot({ path: "screenshots/ux-command.png", animations: "disabled" });
+  await screenshot({ path: "screenshots/ux-command.png", animations: "disabled" });
   const scopes = page.getByRole("group", { name: "搜索范围" });
   await scopes.getByRole("button", { name: "页面", exact: true }).press("Enter");
   await search.fill("yuming");
@@ -328,7 +361,7 @@ try {
   const active = await button("域名").boundingBox();
   const pill = await nav.locator('.sidebar-active-pill[data-visible="true"]').boundingBox();
   assert.ok(active && pill && Math.abs(active.y - pill.y) < 2);
-  await page.screenshot({ path: "screenshots/ui-layout-v1-current.png" });
+  await screenshot({ path: "screenshots/ui-layout-v1-current.png" });
 
   await page.getByRole("button", { name: "收起主导航", exact: true }).click();
   await page.waitForFunction(
@@ -362,7 +395,7 @@ try {
   const theme = page.getByRole("button", { name: "切换主题外观", exact: true });
   if ((await page.locator("html").getAttribute("data-theme")) !== "dark") await theme.click();
   await page.waitForFunction(() => document.documentElement.dataset.theme === "dark");
-  await page.screenshot({ path: "screenshots/ui-layout-v1-dark.png" });
+  await screenshot({ path: "screenshots/ui-layout-v1-dark.png" });
   await theme.click();
 
   // Windows 的窗口控制区会占据额外空间，预览渲染层无法覆盖这个边界。
@@ -399,11 +432,11 @@ try {
     await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1),
     false,
   );
-  await page.screenshot({ path: "screenshots/ui-layout-v1-mobile.png" });
+  await screenshot({ path: "screenshots/ui-layout-v1-mobile.png" });
   const mobileCatalog = await openDesktopDirectory(page);
   const dialogBounds = await mobileCatalog.boundingBox();
   assert.ok(dialogBounds.x >= 0 && dialogBounds.x + dialogBounds.width <= 390);
-  await page.screenshot({ path: "screenshots/ui-layout-v1-directory-mobile.png" });
+  await screenshot({ path: "screenshots/ui-layout-v1-directory-mobile.png" });
   await pin("eSIM 卡").click();
   await unpin("eSIM 卡").waitFor();
   assert.ok(await mobileCatalog.evaluate((el) => el.scrollWidth <= el.clientWidth + 1));

@@ -1,6 +1,6 @@
 # 发布流程
 
-当前正式发布必须同时提供 Windows x64 安装包、在线安装器、便携版、macOS arm64/x64 的 DMG、ZIP，并从 1.19.1 起提供 Linux x64 AppImage。全部产物必须来自同一标签，Mac 应用结构、版本和 Mach-O 架构、附件摘要校验通过后才能公开；不得只提供 Actions 临时附件。当前 Mac 未签名、未公证，打包校验不等同于所有 Mac 实机验收。
+当前正式发布必须同时提供 Windows x64 安装包、在线安装器、便携版、macOS arm64/x64 的 DMG、ZIP，并从 1.19.2 起提供 Linux x64 AppImage。全部产物必须来自同一标签，Mac 应用结构、版本和 Mach-O 架构、附件摘要校验通过后才能公开；不得只提供 Actions 临时附件。当前 Mac 未签名、未公证，打包校验不等同于所有 Mac 实机验收。
 
 1.17.9 额外验证通用资源关联、正文与绑定并发保护、保存失败重试及长表单布局。运行 `npm test`、`node scripts/phone-editor-layout-integration.mjs` 和既有 Web 关联回归；新布局回归已纳入 CI。实际打包程序还需检查号码关联所有类型、重启保留及文档绑定，不能用开发预览代替正式包验收。动效需核对三档偏好、系统实时降级与嵌套弹窗焦点。
 
@@ -18,11 +18,11 @@
 
 ## 发布后验收
 
-正式版与镜像推送后，可执行 `gh workflow run verify-release.yml --ref main -f tag=v1.17.6`（替换为当前正式版本）。此只读流程从公开 Release 下载全部实际附件（1.19.1 起共 13 个，含 Mac 四包及 Linux AppImage），核对大小、GitHub SHA256、校验清单与更新清单 SHA512；再检查 Web 的 amd64/arm64 索引、latest 一致性并拉取和启动实际公开镜像。验收 JSON 记录保存在 Actions 附件，不上传下载包，不触碰用户部署或数据。它仅适用于当前 latest 所指的稳定版本；本机网络下载中断时也不能把半包当作通过。
+正式版与镜像推送后，可执行 `gh workflow run verify-release.yml --ref main -f tag=v1.17.6`（替换为当前正式版本）。此只读流程从公开 Release 下载全部实际附件（1.19.2 起共 13 个，含 Mac 四包及 Linux AppImage），核对大小、GitHub SHA256、校验清单与更新清单 SHA512；再检查 Web 的 amd64/arm64 索引、latest 一致性并拉取和启动实际公开镜像。验收 JSON 记录保存在 Actions 附件，不上传下载包，不触碰用户部署或数据。它仅适用于当前 latest 所指的稳定版本；本机网络下载中断时也不能把半包当作通过。
 
 ## 版本准备
 
-更新 package.json、package-lock.json、browser-extension/manifest.json 与 src/lib/changelog.ts，执行 `node scripts/write-changelog.mjs` 同步 CHANGELOG.md。本版说明保存在 `docs/releases/v1.19.1.md`。README 的安装包名、构建目录及教程应与版本一致。按实际验证范围记录账号登录与本机协议测试结果。
+更新 package.json、package-lock.json、browser-extension/manifest.json 与 src/lib/changelog.ts，执行 `node scripts/write-changelog.mjs` 同步 CHANGELOG.md。本版说明保存在 `docs/releases/v1.19.2.md`。README 的安装包名、构建目录及教程应与版本一致。按实际验证范围记录账号登录与本机协议测试结果。
 
 1.17.5 还需运行 `node scripts/web-research-ui-integration.mjs`，验证真实 Web 构建中的主身份、弹窗受限回退、Exa 余额与记录、Jev 逐段进度及不改原文、文档账号本地提取与密钥库兼容。该回归只用本机合成供应商，不冒充真实付费 API 验收。升级独立身份服务后健康检查需包含 `webLoginConfigured: true`，实际 `/v1/login/start` 的 `transport: "poll"`、等待状态及取消请求均需核实；同时保留桌面回环协议、会话密钥及检索账本。
 
