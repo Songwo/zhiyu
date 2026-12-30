@@ -13,7 +13,7 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
-    version: "1.19.0",
+    version: "1.19.1",
     date: "2026-12-30",
     title: "紧凑工作区与 Linux 桌面版",
     changes: [
@@ -22,6 +22,7 @@ export const RELEASES: Release[] = [
       "优化 Next.js 自托管入口、导航和渲染性能；未同步的 Web 资产草稿可在本机加密恢复。",
       "修复阅读模式下的文档草稿误更新，以及关联资源无法按账号邮箱等已有信息搜索的问题。",
       "新增 Linux x64 AppImage 正式下载包，与 Windows 和两种架构的 macOS 软件包共同发布。",
+      "修复干净环境依赖锁定，确保三个平台从同一源码版本构建。",
     ],
   },
   {

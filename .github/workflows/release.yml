@@ -5,9 +5,9 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 重新验证并发布的现有正式标签（例如 v1.19.0）
+        description: 重新验证并发布的现有正式标签（例如 v1.19.1）
         required: true
-        default: "v1.19.0"
+        default: "v1.19.1"
         type: string
 permissions:
   contents: read
