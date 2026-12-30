@@ -109,8 +109,7 @@ try {
   });
   await page.reload();
   await page.locator('[data-app-ready="true"]').waitFor();
-  await page.getByRole("button", { name: "更多操作", exact: true }).click();
-  await page.getByRole("button", { name: "设置…", exact: true }).click();
+  await page.getByRole("button", { name: "系统设置…", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "设置", exact: true });
   await dialog.getByRole("button", { name: "邮件推送", exact: true }).click();
   await dialog.getByRole("checkbox", { name: "启用自动邮件推送", exact: true }).waitFor();

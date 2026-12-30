@@ -106,16 +106,28 @@ try {
   assert.equal(await page.locator(".asset-table tbody tr").count(), 7);
   await page.getByRole("combobox", { name: "每页条数" }).click();
   await page.getByRole("option", { name: "每页 50 项", exact: true }).click();
-  await page.getByRole("button", { name: "CPU", exact: true }).click();
-  const values = await page.locator(".asset-table tbody tr td:nth-child(5)").allTextContents();
+  // 跨类别表格展示通用字段，CPU 排序属于服务器专用表格。
+  await navigateDesktop(page, "服务器");
+  await page.locator(".asset-table tbody tr").first().waitFor();
+  await page.getByRole("combobox", { name: "每页条数" }).click();
+  await page.getByRole("option", { name: "每页 50 项", exact: true }).click();
+  const cpu = page
+    .getByRole("columnheader")
+    .filter({ has: page.getByRole("button", { name: "CPU", exact: true }) });
+  await cpu.getByRole("button", { name: "CPU", exact: true }).click();
+  const index = (await cpu.evaluate((cell) => cell.cellIndex)) + 1;
+  const values = await page
+    .locator(`.asset-table tbody tr td:nth-child(${index})`)
+    .allTextContents();
   const numbers = values.filter((value) => value !== "-").map((value) => Number.parseFloat(value));
   assert.equal(numbers.length, 30);
-  const descending =
-    (await page.locator(".asset-table th:nth-child(5)").getAttribute("aria-sort")) === "descending";
+  const descending = (await cpu.getAttribute("aria-sort")) === "descending";
   assert.deepEqual(
     numbers,
     [...numbers].sort((a, b) => (descending ? b - a : a - b)),
   );
+  await navigateDesktop(page, "标签");
+  await page.locator(".asset-table tbody tr").first().waitFor();
   await mkdir("release/screenshots", { recursive: true });
   await page.screenshot({ path: "release/screenshots/nanpad-table.png" });
   await page.getByRole("textbox", { name: "筛选当前列表" }).fill("qa-primary");
@@ -197,7 +209,11 @@ try {
   await page.reload();
   await page.locator('[data-app-ready="true"]').waitFor();
   await page.getByRole("button", { name: "Open menu", exact: true }).click();
-  await page.locator("nav").getByRole("button", { name: "Tags", exact: true }).click();
+  await page.getByRole("button", { name: "All features", exact: true }).click();
+  await page
+    .getByRole("dialog", { name: "All features", exact: true })
+    .getByRole("button", { name: "Tags", exact: true })
+    .click();
   await page.locator(".asset-table").waitFor();
   assert.equal(await page.locator("html").getAttribute("data-theme"), "dark");
   await page.getByRole("textbox", { name: "Filter this list" }).fill("qa-primary");

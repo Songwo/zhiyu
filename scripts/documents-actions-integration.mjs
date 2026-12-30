@@ -132,6 +132,11 @@ try {
   await dialog.getByRole("button", { name: "取消", exact: true }).click();
   await dialog.waitFor({ state: "hidden" });
   assert.deepEqual(await page.evaluate(() => window.__removeCalls), []);
+  await page.waitForFunction(
+    () =>
+      document.activeElement?.matches(".document-list-item") &&
+      document.activeElement.textContent?.includes("右键目标文档"),
+  );
   assert.equal(await row("右键目标文档").evaluate((el) => document.activeElement === el), true);
   checks.push("Shift+F10 打开菜单、确认文件名、默认焦点为取消且取消不删除");
 
@@ -237,6 +242,11 @@ try {
   assert.match(await dialog.innerText(), /删除「保存失败仍保留的当前草稿」？/);
   await dialog.getByRole("button", { name: "取消", exact: true }).click();
   await dialog.waitFor({ state: "hidden" });
+  await page.waitForFunction(
+    () =>
+      document.activeElement?.matches(".editor-dialog button") &&
+      document.activeElement.textContent?.trim() === "删除文档",
+  );
   assert.equal(
     await info
       .getByRole("button", { name: "删除文档", exact: true })
@@ -265,12 +275,18 @@ try {
   assert.equal(await selected(), "doc-actions-one");
   checks.push("手机可见更多入口具有 44px 点击区域，删除确认无横向溢出");
 
+  await page.waitForFunction(() => document.activeElement?.matches(".document-list-item"));
   await row("保存失败仍保留的当前草稿").press("Shift+F10");
   await menu.getByRole("menuitem", { name: "删除文档", exact: true }).click();
   await dialog.getByRole("button", { name: "删除文档", exact: true }).click();
   await dialog.waitFor({ state: "hidden" });
   assert.equal(await selected(), null);
   assert.equal(await row("保存失败仍保留的当前草稿").count(), 0);
+  await page.waitForFunction(
+    () =>
+      document.activeElement?.matches(".document-list-item") &&
+      document.activeElement.textContent?.includes("键盘打开文档"),
+  );
   assert.equal(await row("键盘打开文档").evaluate((el) => document.activeElement === el), true);
   assert.deepEqual(await page.evaluate(() => Object.keys(window.__savedDocuments)), [
     "doc-actions-three",

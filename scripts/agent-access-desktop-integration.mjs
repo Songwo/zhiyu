@@ -164,7 +164,7 @@ try {
   if (packaged) delete env.NANPAD_TEST_DATA_DIR;
   instance = await electron.launch({
     ...(packaged ? { executablePath: resolve(packaged) } : {}),
-    args: packaged ? [`--user-data-dir=${directory}`] : [resolve("electron/main.mjs")],
+    args: packaged ? [`--user-data-dir=${directory}`] : [resolve(".")],
     env,
     locale: "zh-CN",
     timeout: 45000,

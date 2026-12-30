@@ -144,6 +144,7 @@ async function launch() {
   page.setDefaultTimeout(20000);
   page.on("pageerror", (error) => errors.push(error.message));
   await page.setViewportSize({ width: 1280, height: 1000 });
+  await page.reload();
 }
 
 try {
@@ -164,7 +165,7 @@ try {
   await launch();
   const onboarding = () => page.getByRole("dialog", { name: "首次设置", exact: true });
   const identity = () => page.getByRole("region", { name: "Linux.do 主身份", exact: true });
-  const settings = () => page.getByRole("dialog", { name: "设置", exact: true });
+  const settings = () => page.getByRole("region", { name: "设置", exact: true });
   async function showProfile() {
     await page
       .locator("aside:visible")

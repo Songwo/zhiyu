@@ -20,7 +20,7 @@ assert.equal(manifest.background?.service_worker, "background.mjs");
 assert.deepEqual(manifest.content_scripts, [
   {
     matches: ["http://*/*", "https://*/*"],
-    js: ["companion-fields.js", "companion.mjs", "submit-capture.mjs"],
+    js: ["web-workspace-bridge.js", "companion-fields.js", "companion.mjs", "submit-capture.mjs"],
     run_at: "document_idle",
   },
 ]);
@@ -34,6 +34,7 @@ const server = createServer(async (req, res) => {
     "browser-capture.mjs": "text/javascript",
     "form-capture.mjs": "text/javascript",
     "bridge-config.mjs": "text/javascript",
+    "web-transport.mjs": "text/javascript",
     "popup.css": "text/css",
     "icon.png": "image/png",
   };

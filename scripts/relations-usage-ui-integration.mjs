@@ -30,6 +30,8 @@ try {
     if (message.type() === "error") errors.push(message.text());
   });
   async function verifyGraphRouting() {
+    // 独立画布夹具没有完整工作区尺寸观察器；先适应当前视口，再验证几何关系。
+    await page.getByRole("button", { name: "适应画布", exact: true }).click();
     await page.waitForFunction(() => {
       const bounds = document.querySelector(".asset-graph").getBoundingClientRect();
       return [...document.querySelectorAll(".asset-graph-node")].every((node) => {
@@ -85,7 +87,7 @@ try {
   await page.route(`${origin}/__relations-usage-test`, (route) =>
     route.fulfill({
       contentType: "text/html",
-      body: '<!doctype html><html lang="zh-CN"><head><link rel="stylesheet" href="/src/styles.css"></head><body><main id="root" style="min-height:100dvh;padding:16px;background:var(--color-canvas)"></main></body></html>',
+      body: '<!doctype html><html lang="zh-CN"><head><link rel="stylesheet" href="/src/styles.css"></head><body><main id="root" style="height:100dvh;display:flex;flex-direction:column;min-height:0;overflow:auto;padding:16px;background:var(--color-canvas)"></main></body></html>',
     }),
   );
   async function mount() {
@@ -278,6 +280,7 @@ try {
       const React = (await import("/node_modules/.vite/deps/react.js")).default;
       const ReactDOM = (await import("/node_modules/.vite/deps/react-dom_client.js")).default;
       const { AssetWorkspace } = await import("/src/components/asset-workspace.tsx");
+      const { AssetListingScope } = await import("/src/components/views.tsx");
       const { UsageWorkspace } = await import("/src/components/usage-workspace.tsx");
       const resources = performance.getEntriesByType("resource");
       const module = (path) =>
@@ -300,8 +303,16 @@ try {
       window.__updateRelation = updateResourceRelation;
       window.__usageCache = usageCache;
       const root = ReactDOM.createRoot(document.getElementById("root"));
+      function Relations() {
+        const view = useAppStore((state) => state.view);
+        return React.createElement(
+          AssetListingScope,
+          { view, graph: true },
+          React.createElement(AssetWorkspace),
+        );
+      }
       window.__show = (name) =>
-        root.render(React.createElement(name === "usage" ? UsageWorkspace : AssetWorkspace));
+        root.render(React.createElement(name === "usage" ? UsageWorkspace : Relations));
       window.__show("relations");
     });
     await page.locator(".asset-graph-node").first().waitFor();
@@ -310,9 +321,9 @@ try {
   await page.waitForFunction(() => document.querySelectorAll(".react-flow__edge").length === 2);
   assert.equal(await page.locator(".asset-graph-node").count(), 5);
   assert.equal(await page.locator('[data-asset-kind="document"]').count(), 1);
-  await page.evaluate(() => window.__store.getState().setView("vault"));
-  await page.waitForFunction(() => document.querySelectorAll(".asset-graph-node").length === 4);
-  assert.equal(await page.locator('[data-asset-kind="server"]').count(), 1);
+  await page.evaluate(() => window.__store.getState().setView("servers"));
+  await page.waitForFunction(() => document.querySelectorAll(".asset-graph-node").length === 3);
+  assert.equal(await page.locator('[data-asset-kind="secret"]').count(), 1);
   assert.equal(await page.locator('[data-asset-kind="document"]').count(), 1);
   await page.evaluate(() => window.__store.getState().setView("relations"));
   await page.getByRole("button", { name: "管理资源关联", exact: true }).click();
@@ -323,7 +334,11 @@ try {
     panel.getByRole("combobox", { name: "起始资源" }),
     "演练主机部署说明 · 文档",
   );
-  await chooseOption(page, panel.getByRole("combobox", { name: "目标资源" }), "演练账号 · 密钥");
+  await chooseOption(
+    page,
+    panel.getByRole("combobox", { name: "目标资源" }),
+    "演练账号 · 网站账号",
+  );
   await panel.getByRole("button", { name: "保存关联", exact: true }).click();
   await panel.getByRole("status").waitFor();
   await page.waitForFunction(() => document.querySelectorAll(".react-flow__edge").length === 3);

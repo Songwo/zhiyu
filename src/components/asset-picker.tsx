@@ -17,7 +17,7 @@ export function AssetPicker({
   onChange,
   label,
 }: {
-  entries: (ResourceRef & { label: string })[];
+  entries: (ResourceRef & { label: string; search?: string })[];
   selected: string[];
   onChange: (keys: string[]) => void;
   label: string;
@@ -34,7 +34,12 @@ export function AssetPicker({
     return Array.from(distinct, ([key, entry]) => {
       const label = resourceKindLabel(entry);
       const kind = locale === "zh" ? label : t(label);
-      return { key, label: entry.label, kind, text: (entry.label + " " + kind).toLowerCase() };
+      return {
+        key,
+        label: entry.label,
+        kind,
+        text: [entry.label, kind, entry.search ?? ""].join(" ").toLowerCase(),
+      };
     });
   }, [entries, locale]);
   const keys = useMemo(() => new Set(selected), [selected]);

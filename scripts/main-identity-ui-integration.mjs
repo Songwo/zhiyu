@@ -226,7 +226,7 @@ try {
             ? React.createElement(
                 React.Fragment,
                 null,
-                React.createElement(Sidebar),
+                React.createElement(Sidebar, { collapsible: true }),
                 React.createElement(Settings),
                 React.createElement(SettingsPage),
               )

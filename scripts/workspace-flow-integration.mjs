@@ -254,7 +254,8 @@ try {
     await navigateDesktop(page, "域名");
     await page.setViewportSize({ width: 390, height: 844 });
     assert.equal(await page.getByRole("banner").count(), 1, "手机不应出现重复的品牌栏");
-    for (const name of ["全部域名", "卡片视图", "表格视图", "关系图", "批量整理"]) {
+    await page.getByRole("button", { name: "列表工具", exact: true }).click();
+    for (const name of ["全部域名", "列表视图", "卡片视图", "表格视图", "关系图", "批量整理"]) {
       const rect = await page.getByRole("button", { name, exact: true }).boundingBox();
       assert.ok(rect && rect.height >= 44 && rect.width >= 44, `${name}触摸区域应至少44px`);
     }
@@ -268,12 +269,12 @@ try {
       false,
     );
   });
-  await scenario("首页常用操作优先于统计，无服务器时不显示大空面板", async (page) => {
-    const quick = page.getByRole("heading", { name: "常用操作", exact: true });
+  await scenario("首页主要新增操作优先于统计，无服务器时不显示大空面板", async (page) => {
+    const quick = page.getByRole("button", { name: "添加资产", exact: true });
     const summary = page.getByRole("region", { name: "资产摘要", exact: true });
     const quickBox = await quick.boundingBox();
     const summaryBox = await summary.boundingBox();
-    assert.ok(quickBox && summaryBox && quickBox.y < summaryBox.y, "常用操作应优先于资产统计");
+    assert.ok(quickBox && summaryBox && quickBox.y < summaryBox.y, "新增操作应优先于资产统计");
     assert.equal(await page.getByText("尚未添加服务器", { exact: true }).count(), 0);
     await page.screenshot({ path: "release/screenshots/iteration-home-desktop.png" });
     await page.setViewportSize({ width: 390, height: 844 });

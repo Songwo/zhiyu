@@ -161,13 +161,20 @@ export function assetRows(s: Snapshot): AssetRow[] {
       }),
     ),
     ...s.aiAssets.map((x) =>
-      row("ai", x, x.name, `${x.provider} · ${x.plan}`, {
-        expires: x.oauthAccountId ? (x.subscriptionExpiresAt ?? undefined) : x.renewsAt,
-        monthlyUsd: x.monthlyUsdKnown === false ? undefined : x.monthlyUsd,
-        provider: x.provider,
-        plan: x.plan,
-        usageText: x.usageSummary || (x.usagePct > 0 ? `${Math.round(x.usagePct)}%` : undefined),
-      }),
+      row(
+        "ai",
+        x,
+        x.name,
+        `${x.provider} · ${x.plan}`,
+        {
+          expires: x.oauthAccountId ? (x.subscriptionExpiresAt ?? undefined) : x.renewsAt,
+          monthlyUsd: x.monthlyUsdKnown === false ? undefined : x.monthlyUsd,
+          provider: x.provider,
+          plan: x.plan,
+          usageText: x.usageSummary || (x.usagePct > 0 ? `${Math.round(x.usagePct)}%` : undefined),
+        },
+        [x.accountEmail],
+      ),
     ),
     ...s.secrets.map((x) =>
       row("secret", x, x.name, x.kind, { secretKind: x.kind, lastRotated: x.lastRotated }),

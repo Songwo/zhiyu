@@ -145,13 +145,17 @@ try {
   await page.goto(origin, { waitUntil: "networkidle" });
   await page.locator('[data-app-ready="true"]').waitFor();
   await page.getByRole("region", { name: "每日活动", exact: true }).waitFor();
-  await page.locator(".asset-summary-row").first().click();
+  await page
+    .getByRole("region", { name: "运维中心", exact: true })
+    .getByRole("button", { name: /^查看资产/ })
+    .first()
+    .click();
   const actualLog = await page.evaluate(
     () => JSON.parse(localStorage.getItem("sinan-assets-v1")).state.activity[0],
   );
   assert.equal(actualLog.text, "查看了服务器详情");
   await page.keyboard.press("Escape");
-  await page.getByRole("dialog").waitFor({ state: "hidden" });
+  await page.getByRole("region", { name: "资产详情", exact: true }).waitFor({ state: "hidden" });
   await page.getByRole("region", { name: "每日活动", exact: true }).scrollIntoViewIfNeeded();
   await page.screenshot({
     path: "release/screenshots/activity/overview-desktop.png",

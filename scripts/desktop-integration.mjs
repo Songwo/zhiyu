@@ -122,12 +122,15 @@ try {
   await page.getByRole("button", { name: "添加关联", exact: true }).click();
   await page.getByRole("button", { name: "解除关联", exact: true }).waitFor();
   await page
-    .getByRole("dialog")
-    .getByRole("button", { name: "域名qa.example.test", exact: false })
+    .getByRole("region", { name: "关联资产", exact: true })
+    .getByRole("button", { name: /qa\.example\.test/ })
     .click();
+  await page.locator('.asset-detail[data-kind="domain"]').waitFor();
   await page.getByRole("button", { name: "解除关联", exact: true }).waitFor();
   await page.keyboard.press("Escape");
-  await page.getByRole("dialog").waitFor({ state: "hidden" });
+  await page.locator('.asset-detail[data-kind="domain"]').waitFor({ state: "detached" });
+  await page.getByRole("button", { name: "系统设置…", exact: true }).click();
+  await page.getByRole("button", { name: "数据", exact: true }).click();
   const calendarPath = join(directory, "reminders.ics");
   await instance.evaluate(({ session }, target) => {
     session.defaultSession.once("will-download", (_event, item) => item.setSavePath(target));

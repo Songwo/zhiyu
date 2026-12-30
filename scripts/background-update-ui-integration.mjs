@@ -35,8 +35,11 @@ try {
     window.__vite_plugin_react_preamble_installed__ = true;
     const React = (await import("/node_modules/.vite/deps/react.js")).default,
       ReactDOM = (await import("/node_modules/.vite/deps/react-dom_client.js")).default;
-    const { AppUpdateNotice } = await import("/src/components/app-update-notice.tsx"),
-      { startUpdateNotices } = await import("/src/lib/app-updates.ts");
+    const { AppUpdateNotice } = await import("/src/components/app-update-notice.tsx");
+    const updateModule = performance
+      .getEntriesByType("resource")
+      .find((entry) => new URL(entry.name).pathname === "/src/lib/app-updates.ts");
+    const { startUpdateNotices } = await import(updateModule.name);
     startUpdateNotices();
     ReactDOM.createRoot(document.getElementById("root")).render(
       React.createElement(

@@ -129,9 +129,13 @@ try {
   await waitCount("[data-phone-id]", 1);
   await first.getByRole("button", { name: "编辑号码 +44 7700 000000", exact: true }).click();
   const editor = page.getByRole("form", { name: "编辑号码", exact: true });
-  await editor.getByRole("textbox", { name: "搜索关联订阅", exact: true }).fill("b@example.test");
-  assert.equal(await editor.getByRole("checkbox").count(), 1);
-  await editor.getByRole("checkbox", { name: /体验账号 b/ }).check();
+  const related = editor.getByRole("group", { name: "选择号码关联资源", exact: true });
+  await related
+    .getByRole("textbox", { name: "搜索资产名称或类型", exact: true })
+    .fill("b@example.test");
+  const candidate = related.getByRole("checkbox", { name: /体验账号 b/ });
+  assert.equal(await candidate.count(), 1);
+  await candidate.check();
   await editor.getByRole("button", { name: "保存号码", exact: true }).click();
   const saved = await page.evaluate(() =>
     JSON.parse(localStorage.getItem("sinan-assets-v1")).state.phoneNumbers.find(
@@ -188,7 +192,13 @@ try {
   await duplicateTarget.waitFor();
   await waitCount("[data-phone-id]", 1);
   await duplicateTarget.getByRole("button", { name: /查看订阅 体验账号 a/ }).click();
-  await page.getByRole("button", { name: "查看号码 +1 555 900 0000", exact: true }).click();
+  // 同号码的两条记录通过各自名称定位，必须按记录 ID 返回，不能只按号码文本定位。
+  const linkedRecord = page
+    .locator("section.detail-section")
+    .filter({ has: page.getByRole("heading", { name: "关联号码", exact: true }) })
+    .locator(":scope > div > div.rounded-lg")
+    .filter({ has: page.getByText("号码 000050", { exact: true }) });
+  await linkedRecord.getByRole("button", { name: "查看号码 +1 555 900 0000", exact: true }).click();
   await duplicateTarget.waitFor();
   await waitCount("[data-phone-id]", 1);
   await page.getByRole("button", { name: "查看全部号码", exact: true }).click();

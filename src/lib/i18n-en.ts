@@ -843,6 +843,7 @@ export const EN: Record<string, string> = {
   传输: "Transport",
   所属服务器: "Server",
   "{0} 个已录入节点 · {1} 台服务器": "{0} recorded nodes · {1} servers",
+  "{0}（{1} 个节点）": "{0} ({1} nodes)",
   流量记录: "Traffic history",
   先添加节点所属服务器: "Add a server for your nodes",
   "填写服务器名称与地址后，即可录入真实节点。":

@@ -43,7 +43,7 @@ export function GlobalNodesHub() {
               onValueChange={setSelected}
               options={servers.map((s) => ({
                 value: s.id,
-                label: `${s.name} · ${s.nodes?.length ?? 0}`,
+                label: t("{0}（{1} 个节点）", s.name, s.nodes?.length ?? 0),
               }))}
             />
           </label>

@@ -65,7 +65,10 @@ try {
   await open("server");
   const dialog = page.getByRole("dialog", { name: "服务器", exact: true });
   assert.equal(await dialog.getByRole("radio", { name: "仅记录", exact: true }).isChecked(), true);
-  assert.equal(await dialog.locator("details").getAttribute("open"), null);
+  assert.equal(
+    await dialog.locator("details").filter({ hasText: "更多信息（可选）" }).getAttribute("open"),
+    null,
+  );
   await dialog.getByRole("textbox", { name: "主机名", exact: true }).fill("QA 仅记录主机");
   await dialog.getByRole("textbox", { name: "IP / Host", exact: true }).fill("record.example.test");
   await screenshot("server-simple-desktop.png");

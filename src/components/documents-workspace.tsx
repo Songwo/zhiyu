@@ -596,6 +596,18 @@ function DocumentEditor({
     editable: richEditing && !finishing,
     immediatelyRender: false,
     editorProps: {
+      handleDOMEvents: {
+        dragstart: (view, event) => {
+          if (view.editable) return false;
+          event.preventDefault();
+          return true;
+        },
+        drop: (view, event) => {
+          if (view.editable) return false;
+          event.preventDefault();
+          return true;
+        },
+      },
       handleKeyDown: (view, event): boolean => {
         if (
           view.editable &&
@@ -642,6 +654,9 @@ function DocumentEditor({
       },
     },
     onUpdate: ({ editor }) => {
+      // Read-only ProseMirror transactions may canonicalize or move content.
+      // Only explicit editing can update the stored draft.
+      if (!editor.isEditable) return;
       const latest = useDocuments.getState().drafts[doc.id];
       if (latest && typeof latest.markdown !== "string")
         change({ ...latest, content: editor.getJSON() });

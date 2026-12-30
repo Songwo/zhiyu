@@ -160,7 +160,7 @@ try {
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
   instance = await electron.launch({
     ...(packaged ? { executablePath: resolve(packaged) } : {}),
-    args: packaged ? [`--user-data-dir=${directory}`] : [resolve("electron/main.mjs")],
+    args: packaged ? [`--user-data-dir=${directory}`] : [resolve(".")],
     env,
     locale: "zh-CN",
     timeout: 45000,
