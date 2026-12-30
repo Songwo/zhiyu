@@ -2,7 +2,12 @@ import { createHash } from "node:crypto";
 import { cp, mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { requiresMacPackages, macPackageNames } from "./release-assets.mjs";
+import {
+  requiresMacPackages,
+  macPackageNames,
+  requiresLinuxPackage,
+  linuxPackageName,
+} from "./release-assets.mjs";
 
 const repository = "https://github.com/Songwo/zhiyu";
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -48,6 +53,11 @@ export function releaseDetails(release) {
     release.assets?.some((entry) => entry.name === name),
   );
   if (macRequired || macAvailable) for (const name of macPackageNames(version)) asset(name);
+  const linuxName = linuxPackageName(version);
+  const linux =
+    requiresLinuxPackage(version) || release.assets?.some((entry) => entry.name === linuxName)
+      ? asset(linuxName)
+      : null;
   // 只取发布说明首段，作为普通文本转义；不执行 Markdown/HTML。
   const paragraph = (release.body ?? "")
     .replaceAll("\r\n", "\n")
@@ -62,6 +72,11 @@ export function releaseDetails(release) {
     .replace(/\s+/g, " ");
   return {
     VERSION: version,
+    PLATFORM_SUMMARY: [
+      "Windows x64",
+      ...(macAvailable ? ["macOS Apple Silicon / Intel"] : []),
+      ...(linux ? ["Linux x64"] : []),
+    ].join(" · "),
     RELEASE_DATE: `${published.getUTCFullYear()}年${published.getUTCMonth() + 1}月${published.getUTCDate()}日`,
     RELEASE_ISO_DATE: published.toISOString().slice(0, 10),
     RELEASE_SUMMARY: summary.length > 220 ? `${summary.slice(0, 220)}…` : summary,
@@ -88,6 +103,10 @@ export function releaseDetails(release) {
     MAC_X64_ZIP_URL: macAvailable
       ? asset(`Zhiyu-${version}-mac-x64.zip`).browser_download_url
       : releaseUrl,
+    LINUX_APPIMAGE_URL: linux?.browser_download_url ?? releaseUrl,
+    LINUX_DOWNLOAD_NOTE: linux
+      ? `Linux x64 · AppImage · ${Math.round(linux.size / 1_000_000)} MB`
+      : "旧版本尚未提供 Linux 安装包",
     MAC_DOWNLOAD_NOTE: macAvailable
       ? "Apple Silicon 与 Intel · DMG / ZIP · 未签名、未公证"
       : "此旧版本尚无完整 macOS 附件；新版发布后会展示直接下载入口",

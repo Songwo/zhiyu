@@ -28,15 +28,11 @@
 
 [社区友链 · LINUX DO](https://linux.do/) · 真诚、友善、团结、专业。
 
-## 工作区开发版
+## 最新版本：1.19.0
 
-本分支截图展示开发版工作区。总览用横排指标和主机列表展示资源状态，支持搜索、排序和单双列切换。服务器、域名、证书、服务和 AI 订阅提供[紧凑列表](docs/USER-GUIDE.md#紧凑列表)，也可切回卡片、表格或关系图。暖灰主题参考哪吒面板，设置中保留松绿、石墨和陶土。点「自定义总览」可以调整各模块顺序。网页版增加[未同步资产的加密草稿](docs/WEB.md#资产修改的本机草稿)。试用方法和验证范围见 [Next.js 工作区](docs/NEXT-WORKSPACE.md)。
-
-## 最新版本：1.18.1
-
-- **运维中心** 汇总服务器、域名、证书的状态和异常记录。总览可以筛选逾期及 7 天内的待办。
-- **费用与续费** 支持分币种年度预算、订阅排名和六个月续费预测。每台 VPS 可单独设置到期提醒。
-- **资产管理** 支持表格批量整理和详情页关联跳转。详见 [1.18.1 发布说明](docs/releases/v1.18.1.md)。Mac 未签名、未公证。
+- **工作区重构** — 横排指标、双列运维列表、自定义总览、紧凑资产页以及暖灰、松绿、石墨和陶土配色。
+- **功能完善** — 标签、节点、终端、用量记录、卡片资产和文档阅读体验统一；修复只读文档误更新及关联账号搜索。
+- **平台支持** — Windows x64、macOS Apple Silicon/Intel 和 Linux x64 AppImage。详见 [1.19.0 发布说明](docs/releases/v1.19.0.md)。macOS 未签名、未公证。
 
 ### 1.17.14
 
@@ -252,7 +248,7 @@
 
 ## 安装与首次使用
 
-1. Windows x64 可选[离线安装版](https://github.com/Songwo/zhiyu/releases/download/v1.18.1/Zhiyu-1.18.1-setup.exe)、[在线安装版](https://github.com/Songwo/zhiyu/releases/download/v1.18.1/Zhiyu-1.18.1-online-setup.exe)或[便携版](https://github.com/Songwo/zhiyu/releases/download/v1.18.1/Zhiyu-1.18.1-portable-x64.zip)。
+1. Windows x64 可选[离线安装版](https://github.com/Songwo/zhiyu/releases/download/v1.19.0/Zhiyu-1.19.0-setup.exe)、[在线安装版](https://github.com/Songwo/zhiyu/releases/download/v1.19.0/Zhiyu-1.19.0-online-setup.exe)或[便携版](https://github.com/Songwo/zhiyu/releases/download/v1.19.0/Zhiyu-1.19.0-portable-x64.zip)。
 2. 运行安装程序，选择安装位置。当前安装包未做代码签名，请核对发布者、下载地址和 Release 中的 SHA256 校验文件。
 3. 首次启动可选择「使用 Linux.do 登录」绑定主身份，也可直接使用默认工作区名称。创建 10 至 256 位本地主密码并再次确认，头像可稍后设置；Linux.do 登录不代替主密码，也不能找回主密码。
 4. 已有密钥库的用户确认工作区名称及原主密码即可继续，升级不会自动删除资产或演示记录。
@@ -260,9 +256,9 @@
 
 不想安装？Releases 同时提供 Windows 便携版 `Zhiyu-x.y.z-portable-x64.zip`：解压即用，资料保存在程序旁的 `data` 文件夹，详见 [使用教程 · 便携版](docs/USER-GUIDE.md#便携版免安装)。
 
-macOS 提供 [Apple Silicon DMG](https://github.com/Songwo/zhiyu/releases/download/v1.18.1/Zhiyu-1.18.1-mac-arm64.dmg) · [Apple Silicon ZIP](https://github.com/Songwo/zhiyu/releases/download/v1.18.1/Zhiyu-1.18.1-mac-arm64.zip) · [Intel DMG](https://github.com/Songwo/zhiyu/releases/download/v1.18.1/Zhiyu-1.18.1-mac-x64.dmg) · [Intel ZIP](https://github.com/Songwo/zhiyu/releases/download/v1.18.1/Zhiyu-1.18.1-mac-x64.zip)。后续版本以 [Release](https://github.com/Songwo/zhiyu/releases/latest) 和[下载页](https://songwo.github.io/zhiyu/#download)为准。
+macOS 提供 [Apple Silicon DMG](https://github.com/Songwo/zhiyu/releases/download/v1.19.0/Zhiyu-1.19.0-mac-arm64.dmg) · [Apple Silicon ZIP](https://github.com/Songwo/zhiyu/releases/download/v1.19.0/Zhiyu-1.19.0-mac-arm64.zip) · [Intel DMG](https://github.com/Songwo/zhiyu/releases/download/v1.19.0/Zhiyu-1.19.0-mac-x64.dmg) · [Intel ZIP](https://github.com/Songwo/zhiyu/releases/download/v1.19.0/Zhiyu-1.19.0-mac-x64.zip)。后续版本以 [Release](https://github.com/Songwo/zhiyu/releases/latest) 和[下载页](https://songwo.github.io/zhiyu/#download)为准。
 
-安装软件无需 Node.js。Windows 提供 x64 安装包和便携版；自 1.17.8 起，每次正式版也提供 macOS Apple Silicon arm64 与 Intel x64 的 DMG、ZIP。Mac 包未签名、未公证，安装与源码构建见 [macOS 说明](docs/MAC-BUILD.md)。Linux 有构建配置，发布验证范围以 Release 记录为准。
+安装软件无需 Node.js。Windows 提供 x64 安装包和便携版；自 1.17.8 起，每次正式版也提供 macOS Apple Silicon arm64 与 Intel x64 的 DMG、ZIP。Mac 包未签名、未公证，安装与源码构建见 [macOS 说明](docs/MAC-BUILD.md)。Linux x64 提供 [AppImage](https://github.com/Songwo/zhiyu/releases/download/v1.19.0/Zhiyu-1.19.0-linux-x86_64.AppImage)，下载后赋予执行权限即可运行。Linux 更新请从正式发布页下载新 AppImage，个人资料保存在独立用户目录。
 
 ## 网页版（自托管）
 
@@ -436,7 +432,7 @@ flowchart LR
 
 ### 本地运行
 
-分支试用版提供 [Next.js 自托管入口和重构说明](docs/NEXT-WORKSPACE.md)，包括 Windows 双击启动、总览配置、可选的 Drizzle 存储、对照项目与回退步骤。原有桌面版和 Web 构建命令继续可用。
+1.19.0 提供 [Next.js 自托管入口和重构说明](docs/NEXT-WORKSPACE.md)，包括 Windows 双击启动、总览配置、可选的 Drizzle 存储、对照项目与回退步骤。原有桌面版和 Web 构建命令继续可用。
 
 需要 Node.js 22.13+、npm，以及可下载依赖的网络环境。本机用量索引使用 Node 内置 SQLite，正式安装包已包含所需运行时。
 
@@ -477,7 +473,7 @@ npm run build
 npm run desktop:dist -- --win --x64 --publish never
 ```
 
-安装包输出到 `release/v版本号/`，本版为 `release/v1.18.1/`。`npm run desktop:online` 在离线包完成后生成原生在线安装器，`npm run extension:build` 生成配套浏览器扩展目录。打包排除后端测试文件；日常资产、私钥和登录令牌不属于构建输入。发布流程及验证要求见 [发布说明](docs/RELEASING.md)，本版变化见 [v1.18.1 发布说明](docs/releases/v1.18.1.md)。原生终端需单独编译时运行 `npm run terminal:build`。
+安装包输出到 `release/v版本号/`，本版为 `release/v1.19.0/`。`npm run desktop:online` 在离线包完成后生成原生在线安装器，`npm run extension:build` 生成配套浏览器扩展目录。打包排除后端测试文件；日常资产、私钥和登录令牌不属于构建输入。发布流程及验证要求见 [发布说明](docs/RELEASING.md)，本版变化见 [v1.19.0 发布说明](docs/releases/v1.19.0.md)。原生终端需单独编译时运行 `npm run terminal:build`。
 
 ## 项目结构
 

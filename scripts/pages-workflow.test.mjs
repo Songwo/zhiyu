@@ -17,10 +17,10 @@ test("Pages 仅从 main 部署，发布标签不直接进入受保护环境", as
   assert.equal(workflow.jobs.deploy.steps[0].with.ref, "main");
 });
 
-test("正式版等待 Windows 与 Mac 双架构成功，附件完整后才公开并构建 Web 镜像", async () => {
+test("正式版等待 Windows、Mac 双架构与 Linux 成功，附件完整后才公开并构建 Web 镜像", async () => {
   const workflow = yaml.load(await readFile(".github/workflows/release.yml", "utf8"));
   assert.equal(workflow.name, "全平台正式版");
-  assert.deepEqual(workflow.jobs.publish.needs, ["windows", "macos"]);
+  assert.deepEqual(workflow.jobs.publish.needs, ["windows", "macos", "linux"]);
   assert.deepEqual(workflow.jobs.macos.strategy.matrix.include.map((row) => row.arch).sort(), [
     "arm64",
     "x64",
@@ -29,6 +29,14 @@ test("正式版等待 Windows 与 Mac 双架构成功，附件完整后才公开
     workflow.jobs.macos.steps.some(
       (step) =>
         step.run?.includes("verify-macos-package.py") && step.run.includes("hdiutil attach"),
+    ),
+  );
+  assert.ok(
+    workflow.jobs.linux.steps.some(
+      (step) =>
+        step.run?.includes("--appimage-extract") &&
+        step.run.includes("readelf") &&
+        step.run.includes("linux-package-integration.mjs"),
     ),
   );
   assert.ok(

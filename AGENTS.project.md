@@ -6,7 +6,8 @@
 
 - Apple Silicon（M 系列）：必须提供 `mac-arm64.dmg` 和 `mac-arm64.zip`。
 - Intel Mac：必须提供 `mac-x64.dmg` 和 `mac-x64.zip`。
-- Windows、macOS 两种架构必须来自同一个正式标签的源码，版本一致。
+- Windows x64、macOS 两种架构，以及自 1.19.0 起的 Linux x64 AppImage 必须来自同一个正式标签的源码，版本一致。
+- Linux AppImage 必须通过实际发布文件的解包、ELF 架构、版本、启动及持久化验证，并加入 SHA256SUMS、README、Pages 下载入口和发布后下载验收。
 - 所有架构打包、版本、应用结构、Mach-O 架构和附件校验通过，才可公开正式 Release；缺任何一项必须阻止发布。
 - Release、SHA256SUMS、README、Pages、下载入口及发布后下载验收必须覆盖四个 macOS 文件。
 - 未提供 Apple Developer 签名/公证凭据时，明确说明未签名/未公证；不得声称已经签名或通过全系列实机验收。

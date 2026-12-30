@@ -4,9 +4,14 @@ import { readFile, writeFile, stat } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import yaml from "js-yaml";
-import { macPackageNames, releaseAssetNames, requiresMacPackages } from "./release-assets.mjs";
+import {
+  macPackageNames,
+  releaseAssetNames,
+  requiresMacPackages,
+  isDownloadPackage,
+} from "./release-assets.mjs";
 
-/** 汇总同一标签的 Windows 与 macOS 文件，再生成统一摘要及双架构 Mac 更新清单。 */
+/** 汇总同一标签的桌面平台文件，再生成统一摘要及双架构 Mac 更新清单。 */
 export async function prepareReleaseFiles(directory, version) {
   assert.equal(requiresMacPackages(version), true, "此发布流程要求完整 macOS 包");
   const latest = yaml.load(await readFile(join(directory, "latest.yml"), "utf8"));
@@ -46,7 +51,7 @@ export async function prepareReleaseFiles(directory, version) {
   for (const name of files.filter((name) => name !== "SHA256SUMS.txt")) {
     assert.ok((await stat(join(directory, name))).isFile(), `缺少附件：${name}`);
     assert.ok((await stat(join(directory, name))).size > 0, `附件为空：${name}`);
-    if (/\.(exe|zip|dmg)$/.test(name))
+    if (isDownloadPackage(name))
       sums.push(
         `${createHash("sha256")
           .update(await readFile(join(directory, name)))

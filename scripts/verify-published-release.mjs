@@ -4,7 +4,13 @@ import { readFile, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import yaml from "js-yaml";
-import { releaseAssetNames, macPackageNames, requiresMacPackages } from "./release-assets.mjs";
+import {
+  releaseAssetNames,
+  macPackageNames,
+  requiresMacPackages,
+  requiresLinuxPackage,
+  isDownloadPackage,
+} from "./release-assets.mjs";
 
 /** 校验实际下载的全部必需附件，不以附件名或上传状态代替内容验证。 */
 export async function verifyPublishedRelease(release, directory) {
@@ -44,8 +50,8 @@ export async function verifyPublishedRelease(release, directory) {
     checked.push({ name, size: data.length, sha256 });
     if (name === setupName) setup = data;
   }
-  assert.equal(sums.size, requiresMacPackages(version) ? 8 : 4, "校验清单必须覆盖所有下载包");
-  for (const name of files.filter((name) => /\.(exe|zip|dmg)$/.test(name)))
+  assert.equal(sums.size, files.filter(isDownloadPackage).length, "校验清单必须覆盖所有下载包");
+  for (const name of files.filter(isDownloadPackage))
     assert.ok(sums.has(name), `校验清单缺少 ${name}`);
   const latest = yaml.load(await readFile(join(directory, "latest.yml"), "utf8"));
   assert.equal(latest.version, version);
@@ -82,6 +88,7 @@ export async function verifyPublishedRelease(release, directory) {
     publishedAt: release.published_at,
     checked,
     updateMetadataMatchesSetup: true,
+    ...(requiresLinuxPackage(version) ? { linuxArchitecture: "x64" } : {}),
     ...(requiresMacPackages(version)
       ? { macArchitectures: ["arm64", "x64"], macMetadataVerified: true }
       : {}),

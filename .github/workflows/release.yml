@@ -5,9 +5,9 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 重新验证并发布的现有正式标签（例如 v1.17.14）
+        description: 重新验证并发布的现有正式标签（例如 v1.19.0）
         required: true
-        default: "v1.17.14"
+        default: "v1.19.0"
         type: string
 permissions:
   contents: read
@@ -237,8 +237,74 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+  linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    env:
+      ZHIYU_RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: 核对标签、版本与架构
+        id: linux-scope
+        run: |
+          version=$(node -p "require('./package.json').version")
+          test "v$version" = "$ZHIYU_RELEASE_TAG"
+          test "$(git rev-parse HEAD)" = "$(git rev-parse "$ZHIYU_RELEASE_TAG^{}")"
+          test "$(uname -m)" = x86_64
+          required=$(node -p "const [major, minor] = require('./package.json').version.split('.').map(Number); major > 1 || (major === 1 && minor >= 19)")
+          echo "required=$required" >> "$GITHUB_OUTPUT"
+      - run: npm ci
+        if: steps.linux-scope.outputs.required == 'true'
+      - run: node node_modules/electron/install.js
+        if: steps.linux-scope.outputs.required == 'true'
+      - run: npx playwright install --with-deps chromium
+        if: steps.linux-scope.outputs.required == 'true'
+      - name: 安装 AppImage 与虚拟显示依赖
+        if: steps.linux-scope.outputs.required == 'true'
+        run: sudo apt-get update && sudo apt-get install -y libfuse2t64 xvfb
+      - run: npm run typecheck
+        if: steps.linux-scope.outputs.required == 'true'
+      - run: npm test
+        if: steps.linux-scope.outputs.required == 'true'
+      - name: 构建 Linux x64 AppImage
+        if: steps.linux-scope.outputs.required == 'true'
+        run: npm run desktop:dist -- --linux AppImage --x64
+      - name: 校验 AppImage 并启动实际打包程序
+        if: steps.linux-scope.outputs.required == 'true'
+        run: |
+          set -euo pipefail
+          version=$(node -p "require('./package.json').version")
+          package="$PWD/release/v$version/Zhiyu-$version-linux-x86_64.AppImage"
+          test -s "$package"
+          chmod +x "$package"
+          # 在无 FUSE 的 CI 中从发布文件解包；验证解包得到的实际程序，而不是开发服务器。
+          extraction="$RUNNER_TEMP/zhiyu-linux-extracted"
+          mkdir -p "$extraction"
+          (cd "$extraction" && "$package" --appimage-extract >/dev/null)
+          app="$extraction/squashfs-root/zhiyu"
+          test -x "$app"
+          readelf -h "$app" | grep -q 'Advanced Micro Devices X86-64'
+          xvfb-run -a node scripts/linux-package-integration.mjs "$app"
+          stage="$RUNNER_TEMP/linux-release"
+          mkdir -p "$stage"
+          cp "$package" "$stage/"
+      - uses: actions/upload-artifact@v4
+        if: steps.linux-scope.outputs.required == 'true'
+        with:
+          name: release-linux-x64
+          path: ${{ runner.temp }}/linux-release/*
+          if-no-files-found: error
+          retention-days: 7
+
   publish:
-    needs: [windows, macos]
+    needs: [windows, macos, linux]
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -264,7 +330,7 @@ jobs:
           version=$(node -p "require('./package.json').version")
           node scripts/publish-release.mjs "$RUNNER_TEMP/release-files" "$version"
 
-  # Windows 与 macOS 全部验证、正式附件公开后再发布 Web 镜像。
+  # Windows、macOS 与 Linux 全部验证、正式附件公开后再发布 Web 镜像。
   web-image:
     needs: publish
     permissions:

@@ -3,6 +3,7 @@ import { execFileSync } from "node:child_process";
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { createHash } from "node:crypto";
+import { requiresLinuxPackage } from "./release-assets.mjs";
 import { prepareReleaseFiles } from "./prepare-release-files.mjs";
 import { waitForReleaseMetadata } from "./release-metadata.mjs";
 
@@ -78,6 +79,19 @@ if (release && !release.draft) {
 }
 await writeFile(
   join(directory, "published-files.json"),
-  JSON.stringify({ tag, files, architectures: ["windows-x64", "mac-arm64", "mac-x64"] }, null, 2),
+  JSON.stringify(
+    {
+      tag,
+      files,
+      architectures: [
+        "windows-x64",
+        "mac-arm64",
+        "mac-x64",
+        ...(requiresLinuxPackage(version) ? ["linux-x64"] : []),
+      ],
+    },
+    null,
+    2,
+  ),
 );
 console.log(JSON.stringify({ published: tag, artifacts: files.length, macosRequired: true }));

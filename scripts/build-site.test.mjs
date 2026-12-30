@@ -244,6 +244,9 @@ test("同步协议动画：分镜自洽，动画 SVG 与分镜同步，页面模
       MAC_X64_DMG_URL: "u",
       MAC_X64_ZIP_URL: "u",
       MAC_DOWNLOAD_NOTE: "Mac",
+      LINUX_APPIMAGE_URL: "u",
+      LINUX_DOWNLOAD_NOTE: "Linux",
+      PLATFORM_SUMMARY: "Windows · macOS · Linux",
     };
     assert.doesNotMatch(renderSite(html, values), /\{\{[^{}]+\}\}/, file);
   }

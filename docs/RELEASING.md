@@ -1,6 +1,6 @@
 # 发布流程
 
-当前正式发布必须同时提供 Windows x64 安装包、在线安装器、便携版和 macOS arm64/x64 的 DMG、ZIP。全部产物必须来自同一标签，Mac 应用结构、版本和 Mach-O 架构、附件摘要校验通过后才能公开；不得只提供 Actions 临时附件。当前 Mac 未签名、未公证，打包校验不等同于所有 Mac 实机验收。
+当前正式发布必须同时提供 Windows x64 安装包、在线安装器、便携版、macOS arm64/x64 的 DMG、ZIP，并从 1.19.0 起提供 Linux x64 AppImage。全部产物必须来自同一标签，Mac 应用结构、版本和 Mach-O 架构、附件摘要校验通过后才能公开；不得只提供 Actions 临时附件。当前 Mac 未签名、未公证，打包校验不等同于所有 Mac 实机验收。
 
 1.17.9 额外验证通用资源关联、正文与绑定并发保护、保存失败重试及长表单布局。运行 `npm test`、`node scripts/phone-editor-layout-integration.mjs` 和既有 Web 关联回归；新布局回归已纳入 CI。实际打包程序还需检查号码关联所有类型、重启保留及文档绑定，不能用开发预览代替正式包验收。动效需核对三档偏好、系统实时降级与嵌套弹窗焦点。
 
@@ -18,11 +18,11 @@
 
 ## 发布后验收
 
-正式版与镜像推送后，可执行 `gh workflow run verify-release.yml --ref main -f tag=v1.17.6`（替换为当前正式版本）。此只读流程从公开 Release 下载全部实际附件（当前共 12 个，含 Mac 四包），核对大小、GitHub SHA256、校验清单与更新清单 SHA512；再检查 Web 的 amd64/arm64 索引、latest 一致性并拉取和启动实际公开镜像。验收 JSON 记录保存在 Actions 附件，不上传下载包，不触碰用户部署或数据。它仅适用于当前 latest 所指的稳定版本；本机网络下载中断时也不能把半包当作通过。
+正式版与镜像推送后，可执行 `gh workflow run verify-release.yml --ref main -f tag=v1.17.6`（替换为当前正式版本）。此只读流程从公开 Release 下载全部实际附件（1.19.0 起共 13 个，含 Mac 四包及 Linux AppImage），核对大小、GitHub SHA256、校验清单与更新清单 SHA512；再检查 Web 的 amd64/arm64 索引、latest 一致性并拉取和启动实际公开镜像。验收 JSON 记录保存在 Actions 附件，不上传下载包，不触碰用户部署或数据。它仅适用于当前 latest 所指的稳定版本；本机网络下载中断时也不能把半包当作通过。
 
 ## 版本准备
 
-更新 package.json、package-lock.json、browser-extension/manifest.json 与 src/lib/changelog.ts，执行 `node scripts/write-changelog.mjs` 同步 CHANGELOG.md。本版说明保存在 `docs/releases/v1.18.1.md`。README 的安装包名、构建目录及教程应与版本一致。按实际验证范围记录账号登录与本机协议测试结果。
+更新 package.json、package-lock.json、browser-extension/manifest.json 与 src/lib/changelog.ts，执行 `node scripts/write-changelog.mjs` 同步 CHANGELOG.md。本版说明保存在 `docs/releases/v1.19.0.md`。README 的安装包名、构建目录及教程应与版本一致。按实际验证范围记录账号登录与本机协议测试结果。
 
 1.17.5 还需运行 `node scripts/web-research-ui-integration.mjs`，验证真实 Web 构建中的主身份、弹窗受限回退、Exa 余额与记录、Jev 逐段进度及不改原文、文档账号本地提取与密钥库兼容。该回归只用本机合成供应商，不冒充真实付费 API 验收。升级独立身份服务后健康检查需包含 `webLoginConfigured: true`，实际 `/v1/login/start` 的 `transport: "poll"`、等待状态及取消请求均需核实；同时保留桌面回环协议、会话密钥及检索账本。
 
@@ -49,6 +49,10 @@ npm run build
 0.3.0 另外检查网站账号类型选择、URL 清理、加密保存失败处理、注册邮箱关联、重载和导出无凭据。邮箱覆盖 TLS 验证、首次基线、UID 重置、未读与新增区分、取消和锁库。Agent 的实时邮箱许可必须在主进程检查，定位凭据只能返回位置。推送覆盖默认关闭、首次不发送、独立游标、渠道验证、失败重试、取消和不含邮件内容的通知正文。真实推送验收由维护者使用自己授权的接收目标操作，不能用自动化向私人或群聊目标发测试消息。
 
 网页开发和生产输出均执行 browser-smoke，查看桌面及移动截图。真实供应商登录由账户持有人在网页完成，不通过自动化读取私人浏览器会话。Release 说明分别记录自动化验证和真实账号验证的范围；额度查询来源不能写成各家网页订阅的全部权益。
+
+## Linux 正式包
+
+GitHub Actions 使用 Linux x64 原生构建环境执行 `npm run desktop:dist -- --linux AppImage --x64`。从 AppImage 解包后校验 ELF 架构、应用版本并运行隔离的 Electron 首次设置、资产创建和重载流程。Linux 文件纳入统一 SHA256SUMS 与发布后下载校验。软件下载后须赋予执行权限；包更新由用户从 Release 下载并替换，应用数据位于独立用户目录。
 
 ## 生成与上传
 
