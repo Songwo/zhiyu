@@ -139,14 +139,6 @@ function SummaryLine() {
           <span className="summary-detail">{detail}</span>
         </button>
       ))}
-      <img
-        src="./brand/overview-reader.webp"
-        className="overview-reader"
-        alt=""
-        width="78"
-        height="132"
-        draggable="false"
-      />
     </section>
   );
 }
@@ -303,6 +295,14 @@ export function Overview() {
             {t("本地时间")} <OverviewClock />
           </span>
         </div>
+        <img
+          src="./brand/overview-island.webp"
+          className="overview-island"
+          alt=""
+          width={180}
+          height={120}
+          draggable={false}
+        />
       </header>
       <SummaryLine />
       {!assetTotal && <QuickStart />}

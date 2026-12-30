@@ -192,7 +192,6 @@
 /* Use one reading surface from the summary down to the activity log. */
 :root .overview-home {
   --overview-gap: clamp(24px, 3cqi, 46px);
-  --reader-space: 104px;
   container: overview / inline-size;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -206,17 +205,17 @@
 }
 :root .overview-compact-head {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) auto auto;
   align-items: center;
-  gap: 4px 10px;
-  padding-inline-end: var(--reader-space);
-  padding-block: 12px 24px;
+  gap: 4px 12px;
+  padding-block: 4px 12px;
 }
 :root .overview-compact-head .page-heading-summary {
   display: grid;
   grid-template-columns: auto 1fr;
   gap: 4px 8px;
   align-items: center;
+  align-self: end;
 }
 :root .overview-compact-head .page-heading-summary .page-title {
   font-size: 22px;
@@ -229,6 +228,7 @@
 }
 .overview-headline {
   grid-column: 1;
+  align-self: start;
   display: flex;
   align-items: baseline;
   flex-wrap: wrap;
@@ -301,9 +301,6 @@
   text-decoration: underline;
   text-underline-offset: 4px;
 }
-.overview-summary-line [data-stat="renewals"] {
-  padding-inline-end: var(--reader-space);
-}
 .summary-label {
   color: var(--color-muted);
   font-size: var(--text-meta);
@@ -353,17 +350,18 @@
   color: var(--color-muted);
   font-weight: 450;
 }
-.overview-reader {
-  position: absolute;
-  right: 6px;
-  top: -86px;
-  width: 78px;
-  height: auto;
+.overview-island {
+  grid-column: 3;
+  grid-row: 1 / 3;
+  width: clamp(124px, 15cqi, 180px);
+  height: 92px;
+  object-fit: contain;
+  object-position: center right;
   pointer-events: none;
   user-select: none;
 }
-:root[data-theme="dark"] .overview-reader {
-  filter: invert(1);
+:root[data-theme="dark"] .overview-island {
+  filter: brightness(1.12) saturate(0.9);
 }
 
 .overview-data-grid,
@@ -613,16 +611,9 @@
   display: none;
 }
 @container overview (max-width: 1050px) {
-  .overview-summary-line [data-stat="renewals"] {
-    padding-inline-end: 55px;
-  }
-  .overview-reader {
-    width: 64px;
-    top: -70px;
-  }
-  .overview-compact-head,
-  .overview-summary-line {
-    --reader-space: 78px;
+  .overview-island {
+    width: 124px;
+    height: 82px;
   }
   .overview-categories {
     gap: 0 13px;
@@ -640,22 +631,18 @@
     padding-top: 24px;
     border-top: 1px solid var(--color-line);
   }
-  .overview-summary-line [data-stat="renewals"] {
-    padding-inline-end: 0;
-  }
   .overview-summary-line strong {
     font-size: 21px;
   }
   .overview-summary-line [data-stat="renewals"] strong {
     min-height: 26px;
   }
-  .overview-reader {
-    width: 46px;
-    top: -50px;
-    right: 0;
+  :root .overview-compact-head {
+    grid-template-columns: minmax(0, 1fr) auto;
+    padding-block: 12px 20px;
   }
-  .overview-compact-head {
-    --reader-space: 60px;
+  .overview-island {
+    display: none;
   }
   .overview-summary-line {
     padding-block: 16px;
@@ -665,7 +652,6 @@
   :root .overview-compact-head {
     padding-block: 0 16px;
     gap: 6px;
-    --reader-space: 0px;
   }
   :root .overview-compact-head .page-heading-summary .page-title {
     font-size: 20px;
@@ -696,9 +682,6 @@
     padding-inline: 12px;
   }
   .overview-actions-line .ui-button-outline span {
-    display: none;
-  }
-  .overview-reader {
     display: none;
   }
   .overview-clock {

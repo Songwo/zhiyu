@@ -136,9 +136,9 @@ try {
     assert.equal(await hosts.nth(1).getByRole("meter").count(), 0);
     assert.equal(await hosts.nth(2).getByRole("meter").count(), 3);
     assert.equal(await hosts.first().getByRole("meter").count(), 0);
-    const reader = page.locator(".overview-reader");
-    await reader.evaluate((img) => img.decode());
-    assert.ok(await reader.evaluate((img) => img.naturalHeight > 0));
+    const island = page.locator(".overview-island");
+    await island.evaluate((img) => img.decode());
+    assert.ok(await island.evaluate((img) => img.naturalHeight > 0));
     await page.evaluate(() => document.fonts.ready);
     await mkdir("screenshots", { recursive: true });
     await page.screenshot({ path: "screenshots/next-overview.png" });
